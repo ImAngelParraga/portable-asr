@@ -34,6 +34,25 @@ class ClassAndProjectLiteralsTest(unittest.TestCase):
             self.assertEqual(asr_server._postprocess_transcript(raw), expected)
             self.assertIn(expected, chat.call_args.args[0][1]["content"])
 
+    def test_v58_embedded_spanish_underscores_without_technical_cue(self):
+        for spoken in ("barra baja", "guion bajo", "guión bajo"):
+            raw = f"Viene de la game {spoken} Definition. Revisa también game {spoken} definition."
+            expected = "Viene de la game_definition. Revisa también game_definition."
+            for output in (raw, raw.replace(f" {spoken} ", " "), expected, "Texto ajeno."):
+                with self.subTest(spoken=spoken, output=output):
+                    self.assertEqual(self.clean(raw, output), expected)
+
+    def test_v58_spanish_underscore_mentions_remain_literal(self):
+        for raw in (
+            "La barra baja está mal.",
+            "Mencioné el término barra baja y seguí hablando.",
+            "El símbolo barra baja separa palabras.",
+            "Usa barra baja para separar palabras.",
+            "Revisa la clase task controller guion bajo factory.",
+        ):
+            with self.subTest(raw=raw):
+                self.assertEqual(self.clean(raw, raw), raw)
+
     def test_v33_ordinary_punctuation_mentions_remain_literal(self):
         for raw in (
             "The hyphen is wrong.", "A hyphen separates words.",

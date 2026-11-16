@@ -1646,9 +1646,10 @@ def _apply_explicit_paragraph_breaks(text: str) -> str:
     return re.sub(r'\n{3,}', '\n\n', text).strip()
 
 _TECH_TOKEN_PATTERN = r"[^\W_]+"
+_SPANISH_SPOKEN_UNDERSCORE_PATTERN = r"(?:guion|guión|barra)\s+baj[ao]"
+_EXPLICIT_SPOKEN_SEPARATOR_PATTERN = rf"hyphen|underscore|{_SPANISH_SPOKEN_UNDERSCORE_PATTERN}"
 _TECH_SPOKEN_SYMBOL_PATTERN = (
-    r"underscore|(?:guion|guión|barra)\s+baj[ao]|"
-    r"hyphen|dash|guion|guión|"
+    rf"{_EXPLICIT_SPOKEN_SEPARATOR_PATTERN}|dash|guion|guión|"
     r"dot|punto|slash|barra|backslash|colon|dos\s+puntos|at|arroba"
 )
 _TECHNICAL_CUE_PATTERN = (
@@ -1798,15 +1799,27 @@ def _spoken_literal_is_high_confidence(
     words: list[str],
     spoken_symbols: list[str],
 ) -> bool:
-    # Explicit English identifier commands need no nearby technical cue.
-    # Function words indicate ordinary mentions such as "the hyphen is wrong".
+    # Explicit separator commands can stand between identifier words without a cue.
     mention_words = {
         "a", "an", "the", "this", "that", "these", "those", "my", "your",
         "our", "their", "its", "his", "her", "is", "are", "was", "were",
         "and", "or", "of", "for", "to", "in", "on", "with", "as",
     }
+    if any(
+        re.fullmatch(_SPANISH_SPOKEN_UNDERSCORE_PATTERN, symbol, re.IGNORECASE)
+        for symbol in spoken_symbols
+    ):
+        mention_words.update({
+            "el", "la", "los", "las", "un", "una", "unos", "unas", "este", "esta",
+            "ese", "esa", "mi", "tu", "su", "es", "son", "está", "están", "era",
+            "y", "e", "o", "u", "de", "del", "en", "con", "para", "por", "que",
+            "término", "símbolo", "signo", "carácter", "palabra",
+        })
     if (
-        all(symbol.lower() in {"hyphen", "underscore"} for symbol in spoken_symbols)
+        all(
+            re.fullmatch(_EXPLICIT_SPOKEN_SEPARATOR_PATTERN, symbol, re.IGNORECASE)
+            for symbol in spoken_symbols
+        )
         and not any(word.lower() in mention_words for word in words)
         and not re.search(
             rf"\b(?:class|clase)\s+(?:{_TECH_TOKEN_PATTERN}\s+)+$",
@@ -2944,6 +2957,8 @@ def _postprocess_transcript(
     corrected = _validate_cleanup_edit(prepared_text, corrected, system_prompt)
     corrected = _protect_statement_question_rewrite(prepared_text, corrected)
     corrected = _enforce_question_directives(question_source, corrected)
+    if corrected == cleanup_source:
+        corrected = _repair_spoken_technical_literals(cleanup_source, corrected)
     _log_llm_postprocess_timing(result, raw_text, corrected)
     if not corrected:
         return raw_text
