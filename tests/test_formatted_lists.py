@@ -81,6 +81,27 @@ class FormattedListTest(unittest.TestCase):
             "- pan\n- leche",
         )
 
+    def test_v22_lista_de_vinetas_survives_cleanup_fallback(self):
+        raw = (
+            "Los objetivos son lista de viñetas, nuevo ítem, mejorar los controles. "
+            "Nuevo ítem, mantener las reglas. El ritmo debe sentirse natural. "
+            "Nuevo ítem, ajustar la dificultad."
+        )
+        expected = (
+            "Los objetivos son:\n\n- mejorar los controles.\n"
+            "- mantener las reglas. El ritmo debe sentirse natural.\n"
+            "- ajustar la dificultad."
+        )
+        result, user_prompt = self._postprocess_with_model_output(
+            raw, "Los objetivos son mejorar los controles y ajustar la dificultad."
+        )
+        self.assertIn(expected, user_prompt)
+        self.assertEqual(result, expected)
+
+    def test_lista_de_vinetas_mention_remains_prose(self):
+        raw = "Quiero revisar una lista de viñetas del documento."
+        self.assertEqual(_prepare_formatted_list_transcript(raw), raw)
+
     def test_end_of_list_preserves_following_prose(self):
         raw = (
             "hoy debo comprar lista de ítems pan nuevo ítem leche "

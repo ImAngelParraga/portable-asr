@@ -197,3 +197,4 @@ B35|2026-11-10|Restart preparation handled only adjacent prepositions; repeated 
 B36|2026-11-10|Live cleanup treated the final tempo choice as a spelling error and restored tiempo after restart preparation; retain prepared phrase when model changes the selected wording|V56
 B37|2026-11-13|List parser omitted lista ordenada, treated ASR periods as item content, rejected initial item markers without punctuation, and stripped trailing prose punctuation|V57
 B38|2026-11-16|Embedded word-only separator confidence covered English only; Spanish pronoun guard could restore spoken separators from source text|V58
+B39|2026-11-18|Missing lista de viñetas alias bypassed list preparation. Cleanup removed the controls and the word-order guard restored the raw paragraph.|V22

@@ -346,7 +346,7 @@ Paragraphing rules:
 13. Start a new paragraph at clear transition phrases such as "dicho esto", "ahora cambio de tema", "cambiando de tema", "por otro lado", "por cierto", or "en otro orden de cosas".
 
 List formatting control rules:
-- Treat `lista de ítems` / `lista con viñetas` / `item list` / `bullet list` as a bulleted-list control only when followed by at least two clear items.
+- Treat `lista de ítems` / `lista de viñetas` / `lista con viñetas` / `item list` / `bullet list` as a bulleted-list control only when followed by at least two clear items.
 - Treat `lista numerada` / `lista ordenada` / `lista con números` / `numbered list` as a numbered-list control only when followed by at least two clear items.
 - In either list type, `nuevo ítem` / `nuevo elemento` / `siguiente elemento` / `new item` / `next item` starts the next item.
 - Accept sentence punctuation after controls and an optional item marker before the first item; do not create empty items.
@@ -2016,7 +2016,7 @@ def _normalized_word_tokens(text: str) -> list[str]:
 
 _LIST_TRIGGER_RE = re.compile(
     r"(?P<numbered>\b(?:lista\s+(?:numerada|ordenada)|lista\s+con\s+n[uú]meros|numbered\s+list)\b)|"
-    r"(?P<bulleted>\b(?:lista\s+de\s+[íi]tems?|lista\s+con\s+vi[ñn]etas|item\s+list|bullet\s+list|list\s+of\s+items?)\b)",
+    r"(?P<bulleted>\b(?:lista\s+de\s+[íi]tems?|lista\s+(?:de|con)\s+vi[ñn]etas|item\s+list|bullet\s+list|list\s+of\s+items?)\b)",
     re.IGNORECASE,
 )
 _LIST_ITEM_SEPARATOR_RE = re.compile(

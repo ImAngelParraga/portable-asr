@@ -24,7 +24,7 @@ The cleanup LLM receives text, not audio. It cannot recover intonation alone: an
 
 When post-processing is enabled, bilingual voice controls can create Markdown lists:
 
-- `lista de ítems` / `item list`: start a bulleted list.
+- `lista de ítems` / `lista de viñetas` / `item list`: start a bulleted list.
 - `lista numerada` / `lista ordenada` / `numbered list`: start a numbered list.
 - `nuevo ítem` / `new item`: start the next item in either list type.
 - `fin de lista` / `end of list`: optionally end the list before continuing with normal prose.
