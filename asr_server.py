@@ -334,6 +334,7 @@ Core rules:
    - cinco dólares -> $5; preserve the amount and currency exactly
    - Convert currency words only beside amounts; keep ordinary mentions such as "el euro sube" literal.
    - cuatro punto cincuenta y ocho punto cero -> 4.58.0 (keep every component, including zero)
+   - Keep punto as a word in numbered references: revisa el punto cuatro -> Revisa el punto 4.
 6. Keep every part in its original language. Do not translate.
 7. Preserve meaning and original word order as much as possible. Do not paraphrase or rewrite style.
 
@@ -1646,6 +1647,7 @@ def _apply_explicit_paragraph_breaks(text: str) -> str:
     return re.sub(r'\n{3,}', '\n\n', text).strip()
 
 _TECH_TOKEN_PATTERN = r"[^\W_]+"
+_NUMBERED_POINT_DETERMINERS = ("el", "al", "del", "este", "ese", "aquel", "mi", "tu", "su")
 _SPANISH_SPOKEN_UNDERSCORE_PATTERN = r"(?:guion|guión|barra)\s+baj[ao]"
 _EXPLICIT_SPOKEN_SEPARATOR_PATTERN = rf"hyphen|underscore|{_SPANISH_SPOKEN_UNDERSCORE_PATTERN}"
 _TECH_SPOKEN_SYMBOL_PATTERN = (
@@ -1799,6 +1801,13 @@ def _spoken_literal_is_high_confidence(
     words: list[str],
     spoken_symbols: list[str],
 ) -> bool:
+    if (
+        words[0].lower() in _NUMBERED_POINT_DETERMINERS
+        and spoken_symbols[0].lower() == "punto"
+        and (words[1].isdigit() or _normalized_plain_text(words[1]) in _SPANISH_NUMBER_WORDS)
+    ):
+        return False
+
     # Explicit separator commands can stand between identifier words without a cue.
     mention_words = {
         "a", "an", "the", "this", "that", "these", "those", "my", "your",
@@ -2305,8 +2314,9 @@ def _spoken_number_at(tokens: list[str], index: int) -> tuple[str, int] | None:
         return str(_ENGLISH_UNITS[word]), 1
     return None
 
+_SPANISH_NUMBER_WORDS = set(_SPANISH_UNITS) | set(_SPANISH_TENS) | set(_SPANISH_HUNDREDS)
 _QUANTITY_NUMBER_WORDS = (
-    set(_SPANISH_UNITS) | set(_SPANISH_TENS) | set(_SPANISH_HUNDREDS)
+    _SPANISH_NUMBER_WORDS
     | set(_ENGLISH_UNITS) | set(_ENGLISH_TENS)
     | {"un", "una", "hundred", "mil", "millon", "millones", "thousand", "million"}
 )
@@ -2325,6 +2335,23 @@ _QUANTITY_SUFFIX_RE = re.compile(
     re.IGNORECASE,
 )
 _QUANTITY_PREFIX_RE = re.compile(r"(?P<unit>[€$])\s*(?P<amount>\d+(?:[.,]\d+)*)")
+_NUMBERED_POINT_RE = re.compile(
+    rf"\b(?P<prefix>(?:{'|'.join(_NUMBERED_POINT_DETERMINERS)})[ \t]+punto[ \t]+)"
+    rf"(?P<number>{_QUANTITY_AMOUNT_PATTERN})",
+    re.IGNORECASE,
+)
+
+
+def _format_numbered_point_references(text: str) -> str:
+    def replace(match: re.Match) -> str:
+        tokens = _normalized_plain_text(match.group("number")).split()
+        if tokens[0] in _SPANISH_NUMBER_WORDS:
+            parsed = _spoken_number_at(tokens, 0)
+            if parsed and parsed[1] == len(tokens):
+                return match.group("prefix") + parsed[0]
+        return match.group(0)
+
+    return _NUMBERED_POINT_RE.sub(replace, text)
 
 _CLOCK_NUMBER_PATTERN = (
     r"\d{1,2}|(?:cincuenta|cuarenta|treinta|veinte)(?:\s+y\s+"
@@ -2884,6 +2911,7 @@ def _postprocess_transcript(
     cleanup_source = _prepare_spanish_standalone_enclitics(
         _format_clock_times(_prepare_speech_restarts(raw_text, phrase_choices=phrase_choices))
     )
+    cleanup_source = _format_numbered_point_references(cleanup_source)
     prepared_text = _format_quantity_symbols(
         _repair_spoken_class_identifiers(cleanup_source, _prepare_spelled_words(cleanup_source))
     )
@@ -2941,7 +2969,7 @@ def _postprocess_transcript(
         corrected,
         flags=re.IGNORECASE,
     )
-    corrected = _repair_technical_literal_format(cleanup_source, corrected)
+    corrected = _repair_technical_literal_format(cleanup_source, _format_numbered_point_references(corrected))
     corrected = re.sub(r'([?.!,;:])\1{3,}', r'\1', corrected)
     corrected = re.sub(r'\s+([?.!,;:])', r'\1', corrected)
     corrected = _format_clock_times(_format_quantity_symbols(corrected))

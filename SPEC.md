@@ -104,6 +104,7 @@ V56: Enabled successful cleanup prepares bounded Spanish prepositional phrase re
 V57: Successful enabled list cleanup accepts `lista ordenada` as numbered-list control, ASR sentence punctuation after controls, and an optional first-item marker; preserve item sentence punctuation and trailing prose, require at least two nonempty items, reject empty interior/trailing items, and retain sequential numbering through model safety guards.
 
 V58: Enabled cleanup joins identifier words around embedded `barra baja` and `guion bajo` without a technical cue. Preserve ordinary mentions and ambiguous class names. Keep the join when model output copies or removes spoken separators or a guard restores source text.
+V59: Successful enabled cleanup preserves `punto` in Spanish numbered references after articles, contractions, demonstratives or possessives such as `el`, `al`, `del` and `ese`. Format supported spoken cardinals as digits. Restore the noun when cleanup drops it or joins it as a dot, and reject changed numbers. Preserve decimal, version, punctuation and explicit technical dictation.
 
 §T
 id|status|task|detail|cites
@@ -198,3 +199,4 @@ B36|2026-11-10|Live cleanup treated the final tempo choice as a spelling error a
 B37|2026-11-13|List parser omitted lista ordenada, treated ASR periods as item content, rejected initial item markers without punctuation, and stripped trailing prose punctuation|V57
 B38|2026-11-16|Embedded word-only separator confidence covered English only; Spanish pronoun guard could restore spoken separators from source text|V58
 B39|2026-11-18|Missing lista de viñetas alias bypassed list preparation. Cleanup removed the controls and the word-order guard restored the raw paragraph.|V22
+B40|2026-11-19|Technical literal detection treated digits after el punto as evidence of a dotted identifier and cleanup removed the noun.|V59

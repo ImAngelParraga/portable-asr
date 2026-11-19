@@ -23,6 +23,30 @@ class SpokenNumbersAndSpellingTest(unittest.TestCase):
         raw = "versión cuatro punto cincuenta y ocho punto cero"
         self.assertEqual(self.postprocess(raw, "Versión 4.59.0"), raw)
 
+    def test_v59_numbered_point_references_keep_the_noun(self):
+        for raw, model_output, expected in (
+            ("revisa el punto 4", "Revisa el.4.", "Revisa el punto 4."),
+            ("sigue con el punto cuatro", "Sigue con el .4.", "Sigue con el punto 4."),
+            ("pasa al punto treinta y dos", "Pasa al 32.", "Pasa al punto 32."),
+            ("habla del punto 4.2", "Habla del.4.2.", "Habla del punto 4.2."),
+            ("el punto 4", "el punto 4", "el punto 4"),
+            ("el punto cuatro", "el punto cuatro", "el punto 4"),
+            ("revisa ese punto 5", "Revisa ese.6.", "revisa ese punto 5"),
+            ("revisa el punto 4 y el punto 4", "Revisa el.4 y el.4.",
+             "Revisa el punto 4 y el punto 4."),
+        ):
+            with self.subTest(raw=raw, model_output=model_output):
+                self.assertEqual(self.postprocess(raw, model_output), expected)
+
+    def test_v59_period_and_dotted_literals_still_format(self):
+        for raw, cleaned in (
+            ("terminamos punto cuatro personas se apuntaron", "Terminamos. 4 personas se apuntaron."),
+            ("la medida es tres punto cinco", "La medida es 3.5."),
+            ("usa el archivo informe punto 4", "Usa el archivo informe.4."),
+        ):
+            with self.subTest(raw=raw):
+                self.assertEqual(self.postprocess(raw, cleaned), cleaned)
+
     def test_v20_spoken_hundreds_and_english_numbers(self):
         self.assertEqual(
             self.postprocess("doscientos euros", "200 euros"),
