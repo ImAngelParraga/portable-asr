@@ -3247,9 +3247,9 @@ async def transcriptions(
             safe_ext = ".wav"
         suffix = safe_ext if safe_ext.startswith(".") else f".{safe_ext}"
 
-        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix, dir="/tmp") as tmp:
-            tmp.write(contents)
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
             temp_path = tmp.name
+            tmp.write(contents)
         write_ms = _timing_ms(write_started)
 
         history_record = await asyncio.get_event_loop().run_in_executor(

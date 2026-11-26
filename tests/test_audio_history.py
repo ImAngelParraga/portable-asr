@@ -43,6 +43,18 @@ class AudioHistoryTest(unittest.TestCase):
             **kwargs,
         )
 
+    def test_upload_uses_configured_temp_directory_and_removes_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with (
+                patch.object(tempfile, "tempdir", directory),
+                patch.object(asr_server, "_dispatch_transcription", return_value=(["ok"], {})) as dispatch,
+            ):
+                response = self.upload()
+            self.assertEqual(response.status_code, 200)
+            upload_path = Path(dispatch.call_args.args[1])
+            self.assertEqual(upload_path.parent, Path(directory))
+            self.assertFalse(upload_path.exists())
+
     def records(self):
         return sorted(self.root.glob("*/metadata.json"))
 

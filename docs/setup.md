@@ -15,6 +15,8 @@ curl --fail http://127.0.0.1:9000/health
 
 The installer installs Python dependencies into `/opt/portable-asr/venv`, creates a private `/opt/portable-asr/asr.env`, replaces `change-me` with a random bearer token, and enables `portable-asr.service`. By default it runs as the account invoking sudo. Read the token locally with `sudoedit /opt/portable-asr/asr.env` and enter it into each client. Do not post the environment file in support requests.
 
+The service stores temporary uploads in a private directory under its installation path (by default `/opt/portable-asr/tmp`). It removes each temporary upload when the request finishes.
+
 Custom paths and accounts are optional. Create the service account and group first, then pass options **after sudo**, so its environment filtering does not drop them:
 
 ```bash

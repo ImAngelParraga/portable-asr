@@ -81,6 +81,8 @@ User=${SERVICE_USER}
 Group=${SERVICE_GROUP}
 WorkingDirectory=${ASR_DIR}
 EnvironmentFile=${ASR_ENV_PATH}
+Environment=TMPDIR=${ASR_DIR}/tmp
+ExecStartPre=/usr/bin/install -d -m 0700 ${ASR_DIR}/tmp
 Environment=LD_LIBRARY_PATH=${site_packages}/nvidia/cublas/lib:${site_packages}/nvidia/cudnn/lib:${site_packages}/nvidia/cuda_runtime/lib
 ExecStart=${ASR_DIR}/venv/bin/python ${ASR_DIR}/asr_server.py
 Restart=on-failure

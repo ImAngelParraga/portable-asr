@@ -9,6 +9,8 @@ User=asr
 Group=asr
 WorkingDirectory=/opt/portable-asr
 EnvironmentFile=/opt/portable-asr/asr.env
+Environment=TMPDIR=/opt/portable-asr/tmp
+ExecStartPre=/usr/bin/install -d -m 0700 /opt/portable-asr/tmp
 Environment=LD_LIBRARY_PATH=/opt/portable-asr/venv/lib/pythonX.Y/site-packages/nvidia/cublas/lib:/opt/portable-asr/venv/lib/pythonX.Y/site-packages/nvidia/cudnn/lib:/opt/portable-asr/venv/lib/pythonX.Y/site-packages/nvidia/cuda_runtime/lib
 ExecStart=/opt/portable-asr/venv/bin/python /opt/portable-asr/asr_server.py
 Restart=on-failure
