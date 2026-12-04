@@ -2869,6 +2869,9 @@ def _is_single_letter_restart(first: str, last: str) -> bool:
     return abs(len(first) - len(last)) == 1
 
 
+_QUOTED_TEXT_RE = re.compile(r"(`[^`]*`|\"[^\"]*\"|(?<!\w)'[^'\n]*'(?!\w)|“[^”]*”|«[^»]*»)")
+
+
 def _prepare_speech_restarts(text: str, *, phrase_choices: list[str] | None = None) -> str:
     """Remove bounded speech restarts without deleting substantive corrections."""
     # Explicit spelling/lists and metalinguistic discussion can enumerate these words.
@@ -2927,7 +2930,7 @@ def _prepare_speech_restarts(text: str, *, phrase_choices: list[str] | None = No
         return replacement
 
     # Keep quoted speech and code verbatim. Apostrophes inside words are not quotes.
-    parts = re.split(r"(`[^`]*`|\"[^\"]*\"|(?<!\w)'[^'\n]*'(?!\w)|“[^”]*”|«[^»]*»)", text)
+    parts = _QUOTED_TEXT_RE.split(text)
     for index in range(0, len(parts), 2):
         parts[index] = phrase_pattern.sub(repair_phrase, pattern.sub(repair, parts[index]))
     return "".join(parts)
@@ -2944,6 +2947,56 @@ def _protect_phrase_restart_choices(choices: list[str], prepared: str, corrected
     source_words, output_words = words(prepared), words(corrected)
     if any(output_words.count(words(choice)) < source_words.count(words(choice)) for choice in choices):
         return prepared
+    return corrected
+
+
+_INLINE_SPACED_DASH_RE = re.compile(
+    r"(?<=[\w.!?])[ \t]+(?:(?P<period>punto|period|full stop)[ \t,.;:]+)?"
+    r"(?:espacio[ \t,.;:]+gui[oó]n[ \t,.;:]+espacio|"
+    r"space[ \t,.;:]+(?:dash|hyphen)[ \t,.;:]+space)[ \t,.;:]+(?P<word>\w+)(?P<terminal>\.$)?",
+    re.IGNORECASE,
+)
+_INLINE_DASH_BOUNDARY_RE = re.compile(r"(\w+)([.!?]?) - (?=(\w+))")
+
+
+def _prepare_inline_formatting(text: str) -> str:
+    def replace(match: re.Match) -> str:
+        prefix = match.string[:match.start()]
+        if re.search(r"\b(?:secuencia|palabras|sequence|words)\s*$", prefix, re.IGNORECASE):
+            return match.group(0)
+        point = "." if match.group("period") and not prefix.endswith((".", "!", "?")) else ""
+        word = match.group("word")
+        terminal = match.group("terminal") or ""
+        if point or prefix.endswith((".", "!", "?")):
+            word = word[:1].upper() + word[1:]
+            # A single final word after a sentence-separated dash is a label.
+            terminal = ""
+        return point + " - " + word + terminal
+
+    parts = _QUOTED_TEXT_RE.split(text)
+    for index in range(0, len(parts), 2):
+        parts[index] = _INLINE_SPACED_DASH_RE.sub(replace, parts[index])
+    return "".join(parts)
+
+
+def _protect_inline_formatting(prepared: str, corrected: str) -> str:
+    """Do not let cleanup discard an explicitly dictated spaced separator."""
+    expected = list(_INLINE_DASH_BOUNDARY_RE.finditer(prepared))
+    actual = list(_INLINE_DASH_BOUNDARY_RE.finditer(corrected))
+    if len(expected) != len(actual):
+        return prepared
+    for source, output in zip(expected, actual):
+        left, punctuation, right = source.groups()
+        out_left, out_punctuation, out_right = output.groups()
+        if (
+            _normalized_plain_text(left) != _normalized_plain_text(out_left)
+            or _normalized_plain_text(right) != _normalized_plain_text(out_right)
+            or (punctuation and punctuation != out_punctuation)
+            or (right[0].isupper() and not out_right[0].isupper())
+        ):
+            return prepared
+    if re.search(r"[.!?] - \w+$", prepared) and re.search(r"[.!?] - \w+\.$", corrected):
+        corrected = corrected[:-1]
     return corrected
 
 
@@ -2971,6 +3024,9 @@ def _postprocess_transcript(
         _format_clock_times(_prepare_speech_restarts(raw_text, phrase_choices=phrase_choices))
     )
     cleanup_source = _format_numbered_point_references(cleanup_source)
+    inline_source = _prepare_inline_formatting(cleanup_source)
+    inline_formatting = inline_source != cleanup_source
+    cleanup_source = inline_source
     prepared_text = _format_quantity_symbols(
         _repair_spoken_class_identifiers(cleanup_source, _prepare_spelled_words(cleanup_source))
     )
@@ -3046,6 +3102,8 @@ def _postprocess_transcript(
     corrected = _enforce_question_directives(question_source, corrected)
     if corrected == cleanup_source:
         corrected = _repair_spoken_technical_literals(cleanup_source, corrected)
+    if inline_formatting:
+        corrected = _protect_inline_formatting(prepared_text, corrected)
     _log_llm_postprocess_timing(result, raw_text, corrected)
     if not corrected:
         return raw_text

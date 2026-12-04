@@ -110,6 +110,8 @@ V59: Successful enabled cleanup preserves `punto` in Spanish numbered references
 
 V60: Check NVIDIA driver availability at startup and every 60 seconds when CUDA, optional GPU engines, or explicitly configured local NVIDIA cleanup is enabled; explicit override supports CPU-only or mixed hosts. Bounded 5s probe, no model loads, no raw diagnostics, log initial result and state changes, stop on shutdown. Readiness reports mismatch, missing tool, timeout and unavailable devices; liveness and inference policy unchanged.
 
+V61: Successful enabled cleanup prepares embedded `espacio guion espacio` / `space dash space` / `space hyphen space` as literal spaced hyphens before model and safety comparison. Accept ASR punctuation between controls, repeated controls, and optional spoken period. Preserve separator, preceding explicit punctuation, and source capitalization through model rewrites. Sentence-separated single final word is capitalized with no automatic final period. Individual symbol mentions, quoted controls and explicit sequence mentions remain literal; disabled/unavailable cleanup retains raw failure contracts.
+
 §T
 id|status|task|detail|cites
 T1|.|Document semantic ownership|Document audio endpoint response as final transcript and service ownership of vocabulary, cleanup, filler policy, correction, post-processing, and translation.|G1,G2,V5,V8
@@ -157,6 +159,7 @@ T30|x|Dictate arbitrary terminal commands|Parse per-recording command prefix, sy
 T31|x|Retain final phrase in bounded speech restarts|Prepare repeated Spanish prepositional phrases before safety guards, preserve literal contexts, verify reported recording and copied model output.|I.postprocess,I.transcribe,V56,C3,C7
 
 T32|x|Detect GPU driver readiness independently of liveness|Add periodic bounded probe and cached readiness endpoint; verify mismatch, healthy, CPU skip, lifecycle, and deploy.|I.gpu-health,V9,V60,C7
+T33|x|Support inline spaced hyphens|Prepare and protect bilingual spaced separator controls; verify reported label, repetition, ordinary mentions, and failure contracts.|I.postprocess,V61,C7
 
 §B
 id|date|cause|fix
@@ -207,3 +210,4 @@ B38|2026-11-16|Embedded word-only separator confidence covered English only; Spa
 B39|2026-11-18|Missing lista de viñetas alias bypassed list preparation. Cleanup removed the controls and the word-order guard restored the raw paragraph.|V22
 B40|2026-11-19|Technical literal detection treated digits after el punto as evidence of a dotted identifier and cleanup removed the noun.|V59
 B41|2026-12-04|Updated NVIDIA userspace libraries mismatched loaded kernel driver; liveness stayed OK while cleanup stalled and Whisper failed.|V60
+B42|2026-12-04|Normal cleanup lacked spaced separator controls; LLM retained espacio, substituted an en dash, and left the following name lowercase.|V61

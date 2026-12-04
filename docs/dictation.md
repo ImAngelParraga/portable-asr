@@ -2,6 +2,12 @@
 
 These controls are available with the built-in cleanup pipeline when post-processing is enabled. They are optional. Ordinary dictation needs no spoken commands.
 
+## Inline spaced hyphens
+
+Say `espacio guion espacio` (English: `space dash space` or `space hyphen space`) between words to insert exactly ` - ` during normal dictation. You can repeat the control in a recording. Say `punto` / `period` just before it to explicitly end the preceding sentence.
+
+For example, `Borrar Max Exposure punto espacio guion espacio ángel` becomes `Borrar Max Exposure. - Ángel`. A single final word after the sentence-ending separator is treated as a label: it starts with a capital and has no automatically added trailing period. Recognition punctuation between control words is accepted. Ordinary individual mentions of space and hyphen, quoted controls, and explicit mentions of the sequence remain literal. The control is prepared before model cleanup and protected afterward.
+
 ## Speech Restarts
 
 With post-processing enabled, bounded preposition restarts keep the final choice: `Quiero ir a, al edificio de allí` becomes `Quiero ir al edificio de allí`, and `You can see that on, in this file` becomes `You can see that in this file`. Commas, ellipses, and pause dashes are accepted between adjacent prepositions. Supported repairs are `a` → `al`, `de` → `del`, `on` ↔ `in`, and repeated prepositions followed by phrase content. Repairs run before model cleanup and safety comparison, and also handle unchanged model output.
