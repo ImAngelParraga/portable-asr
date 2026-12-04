@@ -69,6 +69,49 @@ This checks driver availability, not model loading, GPU memory, or transcript
 quality. It does not restart services, reboot the host, or send notifications.
 After a driver mismatch, reboot when safe and verify a real transcription.
 
+### Optional external alerts through Healthchecks.io
+
+The independent reporter uses the cached GPU endpoint, so no extra model
+loads or GPU probes occur. Create a [Healthchecks.io check](https://healthchecks.io/docs/configuring_checks/)
+with period **1 minute**, grace time **2 minutes**, and enable notifications
+through [Telegram](https://healthchecks.io/integrations/telegram/) or email.
+Use the default UUID ping URL, not a management API key. Enable POST-only
+pings in the check's filtering settings if desired.
+
+Install the optional user units on a Linux host with a persistent user systemd
+manager (enable linger for the service account if necessary):
+
+```bash
+install -d -m 0700 "$HOME/.config/portable-asr"
+install -d "$HOME/.local/libexec/portable-asr" "$HOME/.config/systemd/user"
+install -m 0755 scripts/report_gpu_health.py "$HOME/.local/libexec/portable-asr/"
+install -m 0644 systemd/portable-asr-healthchecks.service.example \
+  "$HOME/.config/systemd/user/portable-asr-healthchecks.service"
+install -m 0644 systemd/portable-asr-healthchecks.timer.example \
+  "$HOME/.config/systemd/user/portable-asr-healthchecks.timer"
+```
+
+Create `~/.config/portable-asr/healthchecks.env` with mode `0600` and set
+`ASR_HEALTHCHECKS_PING_URL` to the private ping URL. Do not put this
+credential in Git, command-line arguments, logs or public documentation.
+The local probe defaults to `http://127.0.0.1:9000/health/gpu`; set
+`ASR_GPU_HEALTH_URL` in the same file if your ASR port differs.
+
+```bash
+systemctl --user daemon-reload
+systemctl --user start portable-asr-healthchecks.service
+systemctl --user enable --now portable-asr-healthchecks.timer
+journalctl --user -u portable-asr-healthchecks.service -n 10 --no-pager
+```
+
+The reporter sends only a short health status (not the response body or
+transcription data). A GPU failure sends an explicit failure signal; a
+subsequent healthy signal resolves the alert. While ASR is starting or
+unreachable, no success is sent; the external service alerts after the
+configured period plus grace time. A full host or internet outage is
+detected the same way. No inbound exposure is required. This does not
+verify the phone-to-ASR network path or run an inference.
+
 Follow [models and cleanup](models-and-cleanup.md) to add a local or external cleanup model. Keep the first setup small: neither cleanup nor a second ASR engine is required.
 
 ## Recreate or recover

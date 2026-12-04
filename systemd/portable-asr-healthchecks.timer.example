@@ -1,0 +1,9 @@
+[Unit]
+Description=ASR GPU Healthchecks.io heartbeat every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

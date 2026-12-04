@@ -1,0 +1,9 @@
+[Unit]
+Description=Report ASR GPU readiness to Healthchecks.io
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/portable-asr/healthchecks.env
+ExecStart=/usr/bin/python3 %h/.local/libexec/portable-asr/report_gpu_health.py
+TimeoutStartSec=20
+NoNewPrivileges=yes

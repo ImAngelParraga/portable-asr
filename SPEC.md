@@ -29,6 +29,8 @@ I.residency: `ASR_SINGLE_RESIDENT_MODEL=1` serializes ASR inference and unloads 
 
 I.gpu-health: `GET /health/gpu` exposes cached NVIDIA driver readiness (200 ok/skipped, 503 checking/unavailable with sanitized reason). `GET /health` retains liveness. Optional `ASR_GPU_HEALTH_ENABLED=0|1` overrides automatic detection.
 
+I.healthchecks: Optional independent systemd user timer calls `GET /health/gpu` every minute and posts sanitized status to the configured Healthchecks.io UUID ping URL or `/fail`; unreachable/starting withholds heartbeat. Private URL configured outside repo.
+
 §V
 V1: Audio processing order is fixed and tested: validate request → transcribe with optional `language`/`prompt` context → optional conservative cleanup → optional explicitly requested translation → response.
 V2: Without explicit translation request, output language remains source language and cleanup never translates.
@@ -112,6 +114,8 @@ V60: Check NVIDIA driver availability at startup and every 60 seconds when CUDA,
 
 V61: Successful enabled cleanup prepares embedded `espacio guion espacio` / `space dash space` / `space hyphen space` as literal spaced hyphens before model and safety comparison. Accept ASR punctuation before/between controls, already-written hyphen/en dash/em dash, repeated controls, and optional spoken period. A preceding ASR comma becomes a sentence boundary for a single final label and is otherwise removed. Preserve separator, preceding explicit punctuation, and source capitalization through model rewrites. Sentence-separated single final word is capitalized with no automatic final period. Individual symbol mentions, quoted controls and explicit sequence mentions remain literal; disabled/unavailable cleanup retains raw failure contracts.
 
+V62: Optional heartbeat reporter never changes ASR inference or logs credentials/raw response bodies. Healthy GPU signals success; GPU unavailable, disabled or invalid health response signals explicit failure; unreachable or checking withholds ping for external timeout. Bounded HTTP requests and systemd runtime; only acknowledged pings count. Timer disabled until configured; no external calls in tests.
+
 §T
 id|status|task|detail|cites
 T1|.|Document semantic ownership|Document audio endpoint response as final transcript and service ownership of vocabulary, cleanup, filler policy, correction, post-processing, and translation.|G1,G2,V5,V8
@@ -160,6 +164,8 @@ T31|x|Retain final phrase in bounded speech restarts|Prepare repeated Spanish pr
 
 T32|x|Detect GPU driver readiness independently of liveness|Add periodic bounded probe and cached readiness endpoint; verify mismatch, healthy, CPU skip, lifecycle, and deploy.|I.gpu-health,V9,V60,C7
 T33|x|Support inline spaced hyphens|Prepare and protect bilingual spaced separator controls; verify reported label, repetition, ordinary mentions, and failure contracts.|I.postprocess,V61,C7
+
+T34|x|Report GPU readiness to external heartbeat monitor|Add opt-in independent user timer, sanitized status reporter, secret-excluding setup and offline tests.|I.healthchecks,V9,V60,V62,C7
 
 §B
 id|date|cause|fix
