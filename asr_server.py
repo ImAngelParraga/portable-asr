@@ -2951,9 +2951,9 @@ def _protect_phrase_restart_choices(choices: list[str], prepared: str, corrected
 
 
 _INLINE_SPACED_DASH_RE = re.compile(
-    r"(?<=[\w.!?])[ \t]+(?:(?P<period>punto|period|full stop)[ \t,.;:]+)?"
-    r"(?:espacio[ \t,.;:]+gui[oó]n[ \t,.;:]+espacio|"
-    r"space[ \t,.;:]+(?:dash|hyphen)[ \t,.;:]+space)[ \t,.;:]+(?P<word>\w+)(?P<terminal>\.$)?",
+    r"(?<=[\w.!?])(?P<comma>,)?[ \t]+(?:(?P<period>punto|period|full stop)[ \t,.;:]+)?"
+    r"(?:espacio[ \t,.;:]+(?:gui[oó]n|[-–—])[ \t,.;:]+espacio|"
+    r"space[ \t,.;:]+(?:dash|hyphen|[-–—])[ \t,.;:]+space)[ \t,.;:]+(?P<word>\w+)(?P<terminal>\.$)?",
     re.IGNORECASE,
 )
 _INLINE_DASH_BOUNDARY_RE = re.compile(r"(\w+)([.!?]?) - (?=(\w+))")
@@ -2964,7 +2964,9 @@ def _prepare_inline_formatting(text: str) -> str:
         prefix = match.string[:match.start()]
         if re.search(r"\b(?:secuencia|palabras|sequence|words)\s*$", prefix, re.IGNORECASE):
             return match.group(0)
-        point = "." if match.group("period") and not prefix.endswith((".", "!", "?")) else ""
+        final_label = match.end() == len(match.string)
+        sentence_boundary = match.group("period") or (match.group("comma") and final_label)
+        point = "." if sentence_boundary and not prefix.endswith((".", "!", "?")) else ""
         word = match.group("word")
         terminal = match.group("terminal") or ""
         if point or prefix.endswith((".", "!", "?")):

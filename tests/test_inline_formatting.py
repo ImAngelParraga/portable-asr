@@ -36,6 +36,21 @@ class InlineFormattingTest(unittest.TestCase):
                 self.assertEqual(result, expected)
                 self.assertIn(expected, prompt)
 
+    def test_v61_recognition_comma_and_literal_dash_variants(self):
+        cases = (
+            ("Borrar más Exposure, espacio guión, espacio Ángel.", "Borrar más Exposure. - Ángel"),
+            ("Borrar Max Exposure, espacio –, espacio ángel.", "Borrar Max Exposure. - Ángel"),
+            ("Borrar Max Exposure. Espacio - espacio ángel.", "Borrar Max Exposure. - Ángel"),
+            ("Borrar Max Exposure. Espacio — espacio Ángel.", "Borrar Max Exposure. - Ángel"),
+            ("Uno, espacio guion espacio dos palabras.", "Uno - dos palabras."),
+            ("One, space — space two words.", "One - two words."),
+        )
+        for raw, expected in cases:
+            with self.subTest(raw=raw):
+                result, prompt = self.cleanup(raw, raw)
+                self.assertEqual(result, expected)
+                self.assertIn(expected, prompt)
+
     def test_v61_preserves_ordinary_mentions(self):
         for raw in (
             "Necesito espacio para escribir el guion.",

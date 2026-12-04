@@ -6,7 +6,7 @@ These controls are available with the built-in cleanup pipeline when post-proces
 
 Say `espacio guion espacio` (English: `space dash space` or `space hyphen space`) between words to insert exactly ` - ` during normal dictation. You can repeat the control in a recording. Say `punto` / `period` just before it to explicitly end the preceding sentence.
 
-For example, `Borrar Max Exposure punto espacio guion espacio ángel` becomes `Borrar Max Exposure. - Ángel`. A single final word after the sentence-ending separator is treated as a label: it starts with a capital and has no automatically added trailing period. Recognition punctuation between control words is accepted. Ordinary individual mentions of space and hyphen, quoted controls, and explicit mentions of the sequence remain literal. The control is prepared before model cleanup and protected afterward.
+For example, `Borrar Max Exposure punto espacio guion espacio ángel` becomes `Borrar Max Exposure. - Ángel`. A single final word after the sentence-ending separator is treated as a label: it starts with a capital and has no automatically added trailing period. Recognition punctuation before or between control words is accepted, including a dash already transcribed as a symbol. A recognition comma before a single final label is normalized to a period; otherwise the comma immediately before the separator is removed. Ordinary individual mentions of space and hyphen, quoted controls, and explicit mentions of the sequence remain literal. The control is prepared before model cleanup and protected afterward.
 
 ## Speech Restarts
 

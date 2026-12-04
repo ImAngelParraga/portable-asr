@@ -110,7 +110,7 @@ V59: Successful enabled cleanup preserves `punto` in Spanish numbered references
 
 V60: Check NVIDIA driver availability at startup and every 60 seconds when CUDA, optional GPU engines, or explicitly configured local NVIDIA cleanup is enabled; explicit override supports CPU-only or mixed hosts. Bounded 5s probe, no model loads, no raw diagnostics, log initial result and state changes, stop on shutdown. Readiness reports mismatch, missing tool, timeout and unavailable devices; liveness and inference policy unchanged.
 
-V61: Successful enabled cleanup prepares embedded `espacio guion espacio` / `space dash space` / `space hyphen space` as literal spaced hyphens before model and safety comparison. Accept ASR punctuation between controls, repeated controls, and optional spoken period. Preserve separator, preceding explicit punctuation, and source capitalization through model rewrites. Sentence-separated single final word is capitalized with no automatic final period. Individual symbol mentions, quoted controls and explicit sequence mentions remain literal; disabled/unavailable cleanup retains raw failure contracts.
+V61: Successful enabled cleanup prepares embedded `espacio guion espacio` / `space dash space` / `space hyphen space` as literal spaced hyphens before model and safety comparison. Accept ASR punctuation before/between controls, already-written hyphen/en dash/em dash, repeated controls, and optional spoken period. A preceding ASR comma becomes a sentence boundary for a single final label and is otherwise removed. Preserve separator, preceding explicit punctuation, and source capitalization through model rewrites. Sentence-separated single final word is capitalized with no automatic final period. Individual symbol mentions, quoted controls and explicit sequence mentions remain literal; disabled/unavailable cleanup retains raw failure contracts.
 
 §T
 id|status|task|detail|cites
@@ -211,3 +211,4 @@ B39|2026-11-18|Missing lista de viñetas alias bypassed list preparation. Cleanu
 B40|2026-11-19|Technical literal detection treated digits after el punto as evidence of a dotted identifier and cleanup removed the noun.|V59
 B41|2026-12-04|Updated NVIDIA userspace libraries mismatched loaded kernel driver; liveness stayed OK while cleanup stalled and Whisper failed.|V60
 B42|2026-12-04|Normal cleanup lacked spaced separator controls; LLM retained espacio, substituted an en dash, and left the following name lowercase.|V61
+B43|2026-12-04|Inline spacing parser rejected a comma immediately before the first spoken control, so cleanup retained espacio and substituted an en dash.|V61
