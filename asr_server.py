@@ -107,6 +107,7 @@ ASR_LLM_PID_FILE = os.environ.get("ASR_LLM_PID_FILE", "/opt/portable-asr/llama-s
 ASR_LLM_CACHE_REUSE = int(os.environ.get("ASR_LLM_CACHE_REUSE", "256"))
 ASR_LLM_SPEC_TYPE = os.environ.get("ASR_LLM_SPEC_TYPE", "none").strip() or "none"
 ASR_LLM_SERVER_BIN = os.environ.get("ASR_LLM_SERVER_BIN", "/opt/asr-llm/bin/llama-server")
+ASR_GPU_HEALTH_ENABLED = os.environ.get("ASR_GPU_HEALTH_ENABLED")
 ASR_GPU_WATCH_ENABLED = os.environ.get("ASR_GPU_WATCH_ENABLED", "0") == "1"
 ASR_GPU_WATCH_PROCESS_PATTERNS = [
     item.strip().lower()
@@ -161,6 +162,64 @@ def _postprocess_uses_local_server() -> bool:
 
 def _postprocess_uses_remote_server() -> bool:
     return ASR_POSTPROCESS_PROVIDER.lower() in ASR_POSTPROCESS_REMOTE_PROVIDERS
+
+def _gpu_health_enabled() -> bool:
+    if ASR_GPU_HEALTH_ENABLED is not None:
+        return ASR_GPU_HEALTH_ENABLED == "1"
+    return (
+        ASR_DEVICE.lower() == "cuda"
+        or ASR_QWEN_ENABLED
+        or ASR_PARAKEET_ENABLED
+        or ASR_GPU_WATCH_ENABLED
+        or (
+            ASR_POSTPROCESS_ENABLED
+            and _postprocess_uses_local_server()
+            and bool(ASR_LLM_CUDA_VISIBLE_DEVICES or "cuda" in ASR_LLM_DEVICE.lower())
+        )
+    )
+
+def _probe_gpu_health() -> dict[str, str]:
+    try:
+        result = subprocess.run(
+            ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"],
+            capture_output=True, text=True, errors="replace", timeout=5,
+        )
+    except FileNotFoundError:
+        reason = "nvidia_smi_missing"
+    except subprocess.TimeoutExpired:
+        reason = "probe_timeout"
+    except OSError:
+        reason = "probe_failed"
+    else:
+        output = result.stdout.strip()
+        diagnostic = (output + "\n" + result.stderr).lower()
+        if "driver/library version mismatch" in diagnostic:
+            reason = "driver_mismatch"
+        elif "no devices were found" in diagnostic or (result.returncode == 0 and not output):
+            reason = "no_gpu"
+        elif result.returncode == 0 and all(
+            re.fullmatch(r"\d+(?:\.\d+)+", line.strip()) for line in output.splitlines()
+        ):
+            return {"status": "ok"}
+        else:
+            reason = "probe_failed"
+    return {"status": "unavailable", "reason": reason}
+
+def _gpu_health_watcher_loop(stop: threading.Event, state) -> None:
+    previous = None
+    while not stop.is_set():
+        result = _probe_gpu_health()
+        if stop.is_set():
+            break
+        state.gpu_health = result
+        if result != previous:
+            if result["status"] == "ok":
+                print("[asr] GPU health: ok", flush=True)
+            else:
+                print(f"[asr] WARNING: GPU health unavailable ({result['reason']})", flush=True)
+            previous = result
+        if stop.wait(60):
+            break
 
 def _gpu_watch_enabled() -> bool:
     return ASR_GPU_WATCH_ENABLED
@@ -3032,6 +3091,12 @@ async def lifespan(app: FastAPI):
         print(f"[asr] config warning: {warning}")
     if _gpu_watch_enabled():
         threading.Thread(target=_llm_watcher_loop, daemon=True, name="llm-watcher").start()
+    gpu_health_stop = threading.Event()
+    gpu_health_enabled = _gpu_health_enabled()
+    app.state.gpu_health = {"status": "checking" if gpu_health_enabled else "skipped"}
+    if gpu_health_enabled:
+        threading.Thread(target=_gpu_health_watcher_loop, args=(gpu_health_stop, app.state),
+                         daemon=True, name="gpu-health-watcher").start()
     history_stop = threading.Event()
     if ASR_AUDIO_HISTORY_ENABLED:
         threading.Thread(target=_audio_history_watcher_loop, args=(history_stop,), daemon=True, name="audio-history-watcher").start()
@@ -3039,6 +3104,7 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         history_stop.set()
+        gpu_health_stop.set()
     # Shutdown
     _stop_whisper_worker("ASR service shutdown")
     _stop_qwen_worker("ASR service shutdown")
@@ -3057,6 +3123,11 @@ app = FastAPI(
 @app.get("/health")
 async def health():
     return {"status": "ok", "model": ASR_MODEL_SIZE, "device": ASR_DEVICE}
+
+@app.get("/health/gpu")
+async def gpu_health(request: Request):
+    result = getattr(request.app.state, "gpu_health", {"status": "checking"})
+    return JSONResponse(result, status_code=200 if result["status"] in {"ok", "skipped"} else 503)
 
 @app.get("/v1/models")
 async def models(token: str = Depends(verify_token)):

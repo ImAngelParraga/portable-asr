@@ -27,6 +27,8 @@ I.history: Optional `ASR_AUDIO_HISTORY_*` settings enable local diagnostic recor
 I.parakeet: `model=parakeet-ultra` selects isolated worker only when `ASR_PARAKEET_ENABLED=1`; `ASR_PARAKEET_BACKEND=photon|cpp` selects Photon or local C-API library + GGUF. Other `ASR_PARAKEET_*` settings configure ID, interpreter, GPU, cache, residency, and optional local cleanup GPU handoff. Language detection automatic; vocabulary hints and temperature ignored.
 I.residency: `ASR_SINGLE_RESIDENT_MODEL=1` serializes ASR inference and unloads other ASR engines before the selected engine runs; enable keep-warm on persistent engines. Cleanup residency independent.
 
+I.gpu-health: `GET /health/gpu` exposes cached NVIDIA driver readiness (200 ok/skipped, 503 checking/unavailable with sanitized reason). `GET /health` retains liveness. Optional `ASR_GPU_HEALTH_ENABLED=0|1` overrides automatic detection.
+
 §V
 V1: Audio processing order is fixed and tested: validate request → transcribe with optional `language`/`prompt` context → optional conservative cleanup → optional explicitly requested translation → response.
 V2: Without explicit translation request, output language remains source language and cleanup never translates.
@@ -106,6 +108,8 @@ V57: Successful enabled list cleanup accepts `lista ordenada` as numbered-list c
 V58: Enabled cleanup joins identifier words around embedded `barra baja` and `guion bajo` without a technical cue. Preserve ordinary mentions and ambiguous class names. Keep the join when model output copies or removes spoken separators or a guard restores source text.
 V59: Successful enabled cleanup preserves `punto` in Spanish numbered references after articles, contractions, demonstratives or possessives such as `el`, `al`, `del` and `ese`. Format supported spoken cardinals as digits. Restore the noun when cleanup drops it or joins it as a dot, and reject changed numbers. Preserve decimal, version, punctuation and explicit technical dictation.
 
+V60: Check NVIDIA driver availability at startup and every 60 seconds when CUDA, optional GPU engines, or explicitly configured local NVIDIA cleanup is enabled; explicit override supports CPU-only or mixed hosts. Bounded 5s probe, no model loads, no raw diagnostics, log initial result and state changes, stop on shutdown. Readiness reports mismatch, missing tool, timeout and unavailable devices; liveness and inference policy unchanged.
+
 §T
 id|status|task|detail|cites
 T1|.|Document semantic ownership|Document audio endpoint response as final transcript and service ownership of vocabulary, cleanup, filler policy, correction, post-processing, and translation.|G1,G2,V5,V8
@@ -151,6 +155,8 @@ T29|x|Repair split standalone Spanish commands|Prepare bounded imperative enclit
 T30|x|Dictate arbitrary terminal commands|Parse per-recording command prefix, symbols and spelling before optional cleanup; return exact insertion metadata; verify command grammar, rejected controls, request isolation and audio response offline.|I.transcribe,I.postprocess,V55,C7
 
 T31|x|Retain final phrase in bounded speech restarts|Prepare repeated Spanish prepositional phrases before safety guards, preserve literal contexts, verify reported recording and copied model output.|I.postprocess,I.transcribe,V56,C3,C7
+
+T32|x|Detect GPU driver readiness independently of liveness|Add periodic bounded probe and cached readiness endpoint; verify mismatch, healthy, CPU skip, lifecycle, and deploy.|I.gpu-health,V9,V60,C7
 
 §B
 id|date|cause|fix
@@ -200,3 +206,4 @@ B37|2026-11-13|List parser omitted lista ordenada, treated ASR periods as item c
 B38|2026-11-16|Embedded word-only separator confidence covered English only; Spanish pronoun guard could restore spoken separators from source text|V58
 B39|2026-11-18|Missing lista de viñetas alias bypassed list preparation. Cleanup removed the controls and the word-order guard restored the raw paragraph.|V22
 B40|2026-11-19|Technical literal detection treated digits after el punto as evidence of a dotted identifier and cleanup removed the noun.|V59
+B41|2026-12-04|Updated NVIDIA userspace libraries mismatched loaded kernel driver; liveness stayed OK while cleanup stalled and Whisper failed.|V60

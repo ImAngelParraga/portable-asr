@@ -45,6 +45,30 @@ Alternatively, for a private network deployment, set `ASR_LISTEN_HOST` to the de
 
 For CUDA, install a supported NVIDIA driver and confirm `nvidia-smi` works. Use the single-GPU profile on a fresh install or edit `ASR_DEVICE=cuda`, `ASR_COMPUTE_TYPE=float16`, and `ASR_MODEL_SIZE=large-v3` in the existing env. The installer sets library paths for the pip-installed CUDA runtime; manual launches must follow the [faster-whisper library guidance](https://github.com/SYSTRAN/faster-whisper#gpu).
 
+### GPU readiness monitoring
+
+`GET /health` remains a liveness check. For NVIDIA readiness, use:
+
+```bash
+curl -fsS http://127.0.0.1:9000/health/gpu
+```
+
+The service checks `nvidia-smi` at startup and every 60 seconds, with a
+five-second timeout, without loading models or interrupting inference. The
+cached endpoint returns HTTP 200 with `status: ok` when the driver responds,
+or HTTP 503 with `status: unavailable` and a reason such as
+`driver_mismatch`, `probe_timeout`, `nvidia_smi_missing`, or `no_gpu`.
+During the first check it returns HTTP 503 with `status: checking`.
+Initial status and subsequent changes are logged to the service journal.
+
+Monitoring enables automatically for CUDA transcription, enabled Qwen or
+Parakeet, GPU arbitration, or explicitly configured local CUDA cleanup.
+Set `ASR_GPU_HEALTH_ENABLED=1` to force it on for other GPU configurations, or
+`0` to disable it. Disabled monitoring returns HTTP 200 with `status: skipped`.
+This checks driver availability, not model loading, GPU memory, or transcript
+quality. It does not restart services, reboot the host, or send notifications.
+After a driver mismatch, reboot when safe and verify a real transcription.
+
 Follow [models and cleanup](models-and-cleanup.md) to add a local or external cleanup model. Keep the first setup small: neither cleanup nor a second ASR engine is required.
 
 ## Recreate or recover

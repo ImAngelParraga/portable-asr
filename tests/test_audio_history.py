@@ -167,6 +167,7 @@ class AudioHistoryTest(unittest.TestCase):
     def test_v25_lifespan_starts_and_stops_history_watcher(self):
         with (
             patch.object(asr_server, "_gpu_watch_enabled", return_value=False),
+            patch.object(asr_server, "_gpu_health_enabled", return_value=False),
             patch.object(asr_server.threading, "Thread") as thread,
             patch.object(asr_server, "_stop_whisper_worker"),
             patch.object(asr_server, "_stop_qwen_worker"),
