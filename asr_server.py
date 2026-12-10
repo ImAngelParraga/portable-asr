@@ -1705,6 +1705,38 @@ def _apply_explicit_paragraph_breaks(text: str) -> str:
     )
     return re.sub(r'\n{3,}', '\n\n', text).strip()
 
+_PROSE_BOUNDARY = re.compile(r"""(?<=[.!?])[ \t]+(?=[¿¡"“«(]?[A-ZÁÉÍÓÚÜÑ])""")
+_PROSE_ABBREVIATION = re.compile(r"\b(?:[A-ZÁÉÍÓÚÜÑ]|[Ss]ra?|[Dd]ra?|Mr|Mrs|Ms|St)\.$")
+_PROSE_TRANSITION = re.compile(
+    r"(?:sin embargo|la diferencia|en cambio|por otro lado|however|in contrast|on the other hand)\b",
+    re.IGNORECASE,
+)
+
+
+def _paragraph_long_prose(text: str) -> str:
+    """Break dense prose at sentence boundaries, preserving existing layout."""
+    total = len(text.split())
+    if "\n" in text or total < 120:
+        return text
+    paragraphs = []
+    start = previous = words = 0
+    for boundary in _PROSE_BOUNDARY.finditer(text):
+        if _PROSE_ABBREVIATION.search(text, max(0, boundary.start() - 6), boundary.start()):
+            continue
+        words += len(text[previous:boundary.start()].split())
+        previous = boundary.end()
+        if total - words < 35:
+            break
+        transition = _PROSE_TRANSITION.match(text, previous)
+        if words >= min(80, total / 2) or (words >= 45 and transition):
+            paragraphs.append(text[start:boundary.start()])
+            start = previous
+            total -= words
+            words = 0
+    paragraphs.append(text[start:])
+    return "\n\n".join(paragraphs)
+
+
 _TECH_TOKEN_PATTERN = r"[^\W_]+"
 _NUMBERED_POINT_DETERMINERS = ("el", "al", "del", "este", "ese", "aquel", "mi", "tu", "su")
 _SPANISH_SPOKEN_UNDERSCORE_PATTERN = r"(?:guion|guión|barra)\s+baj[ao]"
@@ -3116,6 +3148,8 @@ def _postprocess_transcript(
             raise PostprocessUnavailable(message)
         print(f"[asr] {message}; returning raw transcript")
         return raw_text
+    if not (instruction and instruction.strip()):
+        return _paragraph_long_prose(corrected)
     return corrected
 
 async def _run_postprocess_locked(

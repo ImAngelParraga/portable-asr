@@ -29,6 +29,16 @@ class PostprocessFailureTest(unittest.TestCase):
         ):
             return _postprocess_transcript(raw)
 
+    def test_long_single_paragraph_gets_breaks_after_cleanup(self):
+        sentence = "Seguimos trabajando con los materiales que recogimos durante la visita."
+        first = " ".join([sentence] * 5)
+        second = "Sin embargo, hay detalles que debemos revisar antes de terminar."
+        raw = " ".join([first, second, first, sentence])
+        result = self._postprocess_with_model_output(raw, raw)
+        self.assertIn(first + "\n\nSin embargo,", result)
+        self.assertEqual(result.replace("\n\n", " "), raw)
+        self.assertEqual(self._postprocess_with_model_output(sentence, sentence), sentence)
+
     def test_audio_style_postprocess_fails_open_to_raw_text(self):
         with (
             patch.object(asr_server, "ASR_POSTPROCESS_ENABLED", True),
