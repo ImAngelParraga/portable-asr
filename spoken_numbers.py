@@ -24,7 +24,8 @@ class _Word(Token):
 
     def not_a_number_part(self) -> bool:
         # English accepts "o" as zero, but auto mode also handles Spanish alternatives.
-        return self.preserve_o and self.match.group().lower() == "o"
+        word = self.match.group().lower()
+        return word in {"unos", "unas"} or (self.preserve_o and word == "o")
 
     def text(self) -> str:
         word = self.match.group()

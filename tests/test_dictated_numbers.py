@@ -29,6 +29,18 @@ class DictatedNumbersTest(unittest.TestCase):
                     self.assertEqual(format_dictated_numbers(spoken, language), expected)
         self.assertEqual(format_dictated_numbers("o", "en"), "0")
 
+    def test_plural_indefinites_are_never_number_parts(self):
+        for language in (None, "es"):
+            for spoken, expected in (
+                ("Unas detrás de las otras.", "Unas detrás de las otras."),
+                ("Unos detrás de los otros.", "Unos detrás de los otros."),
+                ("unas", "unas"),
+                ("Unas treinta y una cajas.", "Unas 31 cajas."),
+                ("unos dos mil euros", "unos 2000 euros"),
+            ):
+                with self.subTest(language=language, spoken=spoken):
+                    self.assertEqual(format_dictated_numbers(spoken, language), expected)
+
     def test_prose_and_literal_boundaries(self):
         for spoken, language, expected in (
             ("Una caja tiene once piezas y un sello.", "es", "Una caja tiene 11 piezas y un sello."),
