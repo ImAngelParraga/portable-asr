@@ -18,6 +18,17 @@ class DictatedNumbersTest(unittest.TestCase):
             with self.subTest(spoken=spoken):
                 self.assertEqual(format_dictated_numbers(spoken, language), expected)
 
+    def test_spanish_alternatives_preserve_the_conjunction(self):
+        for language in (None, "auto", "es"):
+            for spoken, expected in (
+                ("Tienes que hacer esto o lo otro.", "Tienes que hacer esto o lo otro."),
+                ("O dos o tres.", "O 2 o 3."),
+                ("Cero o uno.", "0 o 1."),
+            ):
+                with self.subTest(language=language, spoken=spoken):
+                    self.assertEqual(format_dictated_numbers(spoken, language), expected)
+        self.assertEqual(format_dictated_numbers("o", "en"), "0")
+
     def test_prose_and_literal_boundaries(self):
         for spoken, language, expected in (
             ("Una caja tiene once piezas y un sello.", "es", "Una caja tiene 11 piezas y un sello."),
