@@ -1,0 +1,33 @@
+import unittest
+
+from spoken_numbers import format_dictated_numbers
+
+
+class DictatedNumbersTest(unittest.TestCase):
+    def test_numeric_fields(self):
+        for spoken, language, expected in (
+            ("Cuarenta y dos.", "es", "42"),
+            ("Cero cero siete uno.", None, "0071"),
+            ("zero zero 7 one", "en", "0071"),
+            ("Dos coma cero cinco.", "es-ES", "2,05"),
+            ("Dos mil trescientos veintiún.", "es", "2321"),
+            ("One hundred and twenty-five.", None, "125"),
+            ("Una.", "es", "1"),
+            ("Once.", None, "11"),
+        ):
+            with self.subTest(spoken=spoken):
+                self.assertEqual(format_dictated_numbers(spoken, language), expected)
+
+    def test_prose_and_literal_boundaries(self):
+        for spoken, language, expected in (
+            ("Una caja tiene once piezas y un sello.", "es", "Una caja tiene 11 piezas y un sello."),
+            ("Hay treinta y una cajas.", None, "Hay 31 cajas."),
+            ("Use two in two.txt.\n\nThen three.", "en", "Use 2 in two.txt.\n\nThen 3."),
+            ("I once said twenty-five.", None, "I once said 25."),
+            ("Hay 20 mil.", "es", "Hay 20 mil."),
+            ("Una casa y un coche.", None, "Una casa y un coche."),
+            ("Use `two` or /two and add five.", "en", "Use `two` or /two and add 5."),
+            ("Le dos.", "fr", "Le dos."),
+        ):
+            with self.subTest(spoken=spoken):
+                self.assertEqual(format_dictated_numbers(spoken, language), expected)

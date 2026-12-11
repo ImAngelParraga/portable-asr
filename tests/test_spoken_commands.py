@@ -103,8 +103,8 @@ class SpokenCommandTest(unittest.TestCase):
         self.assertEqual(command.status_code, 200)
         self.assertEqual(command.json()["text"], "/new")
         self.assertIs(command.json()["verbatim"], True)
-        prose = self._audio_response("normal dictation")
-        self.assertEqual(prose.json()["text"], "normal dictation")
+        prose = self._audio_response("tengo dos archivos")
+        self.assertEqual(prose.json()["text"], "tengo 2 archivos")
         self.assertNotIn("verbatim", prose.json())
 
     def test_audio_rejects_invalid_spelling_without_returning_command(self):

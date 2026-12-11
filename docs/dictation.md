@@ -1,5 +1,10 @@
 # Dictation formatting
 
+Ordinary Spanish and English audio dictation uses digits even with optional
+cleanup disabled. For example, “tengo dos archivos” gives “tengo 2 archivos”.
+For a numeric field, dictate the number on its own. “Cuarenta y dos” gives
+`42`, and “cero cero siete uno” gives `0071`.
+
 These controls are available with the built-in cleanup pipeline when post-processing is enabled. They are optional. Ordinary dictation needs no spoken commands.
 
 ## Inline spaced hyphens

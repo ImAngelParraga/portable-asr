@@ -34,6 +34,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
+from spoken_numbers import format_dictated_numbers
 from spoken_commands import CommandDictationError, parse_spoken_command, SPOKEN_LETTERS as _SPOKEN_LETTERS
 
 # ---- Configuration (from environment) ----
@@ -3485,6 +3486,9 @@ async def transcriptions(
             False,
             ASR_AUDIO_POSTPROCESS_REQUIRED,
         )
+        verbatim = parse_spoken_command(raw_transcript) is not None
+        if not verbatim:
+            full_text = format_dictated_numbers(full_text, language)
         postprocess_ms = _timing_ms(postprocess_started)
         total_ms = _timing_ms(request_started)
         timings = {
@@ -3510,7 +3514,7 @@ async def transcriptions(
             "text": full_text,
             "timings": timings,
         }
-        if parse_spoken_command(raw_transcript) is not None:
+        if verbatim:
             response["verbatim"] = True
         if history_record is not None:
             response["request_id"] = history_record["request_id"]
