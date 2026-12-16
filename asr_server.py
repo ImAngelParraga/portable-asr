@@ -60,6 +60,8 @@ ASR_PARAKEET_CACHE_DIR = os.environ.get("ASR_PARAKEET_CACHE_DIR", "").strip()
 ASR_PARAKEET_KEEP_WARM = os.environ.get("ASR_PARAKEET_KEEP_WARM", "0") == "1"
 ASR_PARAKEET_STOP_LLM_FOR_TRANSCRIPTION = os.environ.get("ASR_PARAKEET_STOP_LLM_FOR_TRANSCRIPTION", "0") == "1"
 ASR_SINGLE_RESIDENT_MODEL = os.environ.get("ASR_SINGLE_RESIDENT_MODEL", "0") == "1"
+ASR_DEFAULT_ENGINE = os.environ.get("ASR_DEFAULT_ENGINE", "auto").strip().lower()
+WHISPER_MODEL_ID = "whisper-1"
 ASR_BEAM_SIZE = int(os.environ.get("ASR_BEAM_SIZE", "5"))
 ASR_VAD_FILTER = os.environ.get("ASR_VAD_FILTER", "0") == "1"
 ASR_VAD_MIN_SILENCE_MS = int(os.environ.get("ASR_VAD_MIN_SILENCE_MS", "500"))
@@ -1234,7 +1236,27 @@ def _run_transcription(audio_path: str, language: str | None, temperature: float
         return _run_transcription_persistent(audio_path, language, temperature, prompt)
     return _run_transcription_subprocess(audio_path, language, temperature, prompt)
 
+def _enabled_engine_models() -> dict[str, str]:
+    models = {"whisper": WHISPER_MODEL_ID}
+    if ASR_QWEN_ENABLED:
+        models["qwen"] = ASR_QWEN_MODEL_ID
+    if ASR_PARAKEET_ENABLED:
+        models["parakeet"] = ASR_PARAKEET_MODEL_ID
+    return models
+
+def _default_engine() -> str:
+    if ASR_DEFAULT_ENGINE == "auto":
+        return "parakeet" if ASR_PARAKEET_ENABLED else "whisper"
+    enabled = _enabled_engine_models()
+    if ASR_DEFAULT_ENGINE not in enabled:
+        raise ValueError(
+            f"ASR_DEFAULT_ENGINE={ASR_DEFAULT_ENGINE!r} must be auto or an enabled engine: {', '.join(enabled)}"
+        )
+    return ASR_DEFAULT_ENGINE
+
 def _transcription_engine(model: str | None) -> str:
+    if model == WHISPER_MODEL_ID:
+        return "whisper"
     if model == ASR_PARAKEET_MODEL_ID:
         if not ASR_PARAKEET_ENABLED:
             raise HTTPException(status_code=400, detail="Parakeet Ultra is not enabled")
@@ -1243,8 +1265,7 @@ def _transcription_engine(model: str | None) -> str:
         if not ASR_QWEN_ENABLED:
             raise HTTPException(status_code=400, detail="Qwen3-ASR is not enabled")
         return "qwen"
-    # Preserve legacy clients outside the explicit optional-engine selectors.
-    return "whisper"
+    return _default_engine()
 
 def _stop_qwen_worker(reason: str = "requested"):
     global _qwen_worker_process
@@ -3228,6 +3249,7 @@ async def lifespan(app: FastAPI):
     print(f"[asr] Starting ASR service on {ASR_LISTEN_HOST}:{ASR_LISTEN_PORT}")
     print(f"[asr] Model: {ASR_MODEL_SIZE}, Device: {ASR_DEVICE}, Max concurrency: {ASR_MAX_CONCURRENCY}")
     print(f"[asr] Postprocess: enabled={ASR_POSTPROCESS_ENABLED} provider={ASR_POSTPROCESS_PROVIDER}")
+    print(f"[asr] Default transcription model: {_enabled_engine_models()[_default_engine()]}")
     for warning in _validate_runtime_config():
         print(f"[asr] config warning: {warning}")
     if _gpu_watch_enabled():
@@ -3263,7 +3285,12 @@ app = FastAPI(
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "model": ASR_MODEL_SIZE, "device": ASR_DEVICE}
+    return {
+        "status": "ok",
+        "model": ASR_MODEL_SIZE,
+        "default_model": _enabled_engine_models()[_default_engine()],
+        "device": ASR_DEVICE,
+    }
 
 @app.get("/health/gpu")
 async def gpu_health(request: Request):
@@ -3272,12 +3299,7 @@ async def gpu_health(request: Request):
 
 @app.get("/v1/models")
 async def models(token: str = Depends(verify_token)):
-    model_ids = ["whisper-1"]
-    if ASR_QWEN_ENABLED:
-        model_ids.append(ASR_QWEN_MODEL_ID)
-    if ASR_PARAKEET_ENABLED:
-        model_ids.append(ASR_PARAKEET_MODEL_ID)
-    model_ids.append(ASR_POSTPROCESS_MODEL)
+    model_ids = [*_enabled_engine_models().values(), ASR_POSTPROCESS_MODEL]
     return {
         "object": "list",
         "data": [{"id": model_id, "object": "model", "owned_by": "local"} for model_id in model_ids],
@@ -3285,11 +3307,7 @@ async def models(token: str = Depends(verify_token)):
 
 @app.get("/v1/audio/models")
 async def audio_models(token: str = Depends(verify_token)):
-    model_ids = ["whisper-1"]
-    if ASR_QWEN_ENABLED:
-        model_ids.append(ASR_QWEN_MODEL_ID)
-    if ASR_PARAKEET_ENABLED:
-        model_ids.append(ASR_PARAKEET_MODEL_ID)
+    model_ids = list(_enabled_engine_models().values())
     return {
         "object": "list",
         "data": [{"id": model_id, "object": "model", "owned_by": "local"} for model_id in model_ids],

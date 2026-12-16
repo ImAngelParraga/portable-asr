@@ -60,7 +60,7 @@ Replace the audio path with an existing recording. Health checks confirm the pro
 
 Install either client from the OpenVoice family above.
 
-Use the server base URL, the same bearer token, and `whisper-1`. Refresh the client's model list for optional engines. Whisper's actual checkpoint is selected by `ASR_MODEL_SIZE` on the server. A short optional transcription `prompt` supplies vocabulary context, not cleanup instructions.
+Use the server base URL, the same bearer token, and `whisper-1`. Refresh the client's model list for optional engines. A request without a model uses the server default: Parakeet Ultra when enabled, otherwise Whisper (see `ASR_DEFAULT_ENGINE`); `whisper-1` always selects Whisper. Whisper's actual checkpoint is selected by `ASR_MODEL_SIZE` on the server. A short optional transcription `prompt` supplies vocabulary context, not cleanup instructions.
 
 For another PC or phone, use the [deployment guide](docs/setup.md): `127.0.0.1` only works on the server itself, and Android release builds require HTTPS.
 
@@ -76,7 +76,7 @@ Copy one profile from [config/profiles](config/profiles) and load it as shown ab
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /health` | Process status; no authentication |
+| `GET /health` | Process status and `default_model`; no authentication |
 | `GET /v1/audio/models` | Enabled transcription models |
 | `POST /v1/audio/transcriptions` | Audio to final transcript |
 | `POST /v1/text/postprocess` | Cleanup text, optional `instruction` |

@@ -14,6 +14,8 @@ These are starting points for this service, not universal accuracy or latency ra
 
 The Whisper request model is a compatibility selector: changing it to a different Whisper size does not reload a new checkpoint. Set `ASR_MODEL_SIZE` and restart the server instead. Optional engines appear in authenticated `GET /v1/audio/models` only when enabled.
 
+Requests that omit `model`, send it empty, or name an unknown model use the default engine. `ASR_DEFAULT_ENGINE=auto` (the default) picks Parakeet when it is enabled and Whisper otherwise; set `whisper`, `qwen` or `parakeet` to choose one. Naming an unknown or disabled engine stops the service at startup instead of falling back. `whisper-1` always selects Whisper. `GET /health` reports the default as `default_model`. Parakeet ignores the vocabulary `prompt`, so clients that rely on it should select `whisper-1` explicitly.
+
 Upstream: [faster-whisper models, CPU/CUDA examples and requirements](https://github.com/SYSTRAN/faster-whisper), [Qwen3-ASR model card](https://huggingface.co/Qwen/Qwen3-ASR-1.7B), [Parakeet Ultra model card](https://huggingface.co/moondream/parakeet-ultra). See [advanced engine setup](advanced.md) before enabling an optional worker.
 
 ## Cleanup choices

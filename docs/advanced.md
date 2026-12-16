@@ -22,7 +22,7 @@ Directories use mode `0700`; audio and metadata files use `0600`. Oldest records
 
 ## Optional Parakeet Ultra
 
-Select `parakeet-ultra` to use `moondream/parakeet-ultra` through the local Photon runtime. It is disabled by default and does not change Whisper or Qwen selection. Both OpenVoiceIME and OpenVoiceDesktop can discover it through the server model list; refresh that list and select it explicitly in the app you want to test.
+Select `parakeet-ultra` to use `moondream/parakeet-ultra` through the local Photon runtime. It is disabled by default. Once enabled, it also serves requests without an explicit model unless `ASR_DEFAULT_ENGINE` names another engine; `whisper-1` and the Qwen ID keep selecting their engines. Both OpenVoiceIME and OpenVoiceDesktop can discover it through the server model list; refresh that list and select it explicitly in the app you want to test.
 
 Use a separate Python environment with `moondream==2.6.1` and a CUDA-compatible PyTorch build. Photon requires an NVIDIA Ampere or newer GPU; Pascal cards cannot run this engine. Install `ffmpeg` on the host for WAV/AAC/M4A decoding. Keep the runtime and writable model cache inside paths accessible to your service's systemd sandbox.
 
@@ -43,7 +43,7 @@ ASR_PARAKEET_KEEP_WARM=0
 ASR_PARAKEET_STOP_LLM_FOR_TRANSCRIPTION=1
 ```
 
-Prefer a GPU UUID for `ASR_PARAKEET_CUDA_VISIBLE_DEVICES` when multiple GPUs have different capabilities. The worker removes Whisper's `LD_LIBRARY_PATH` so PyTorch resolves its own libraries. It starts only when selected. First use may download weights; pre-download them into the configured cache before serving requests.
+Prefer a GPU UUID for `ASR_PARAKEET_CUDA_VISIBLE_DEVICES` when multiple GPUs have different capabilities. The worker removes Whisper's `LD_LIBRARY_PATH` so PyTorch resolves its own libraries. It starts on the first request that uses it. First use may download weights; pre-download them into the configured cache before serving requests.
 
 The example releases the worker and CUDA memory after every request, before normal transcript cleanup. With `ASR_PARAKEET_STOP_LLM_FOR_TRANSCRIPTION=1`, local cleanup is stopped before Parakeet inference and starts again when cleanup is needed. This allows both models to share limited VRAM, but adds model loading time to each dictation. Set `ASR_PARAKEET_KEEP_WARM=1` only when Parakeet and cleanup have enough independent GPU memory; leave the stop setting at `0` if they do not need to share memory.
 

@@ -86,7 +86,9 @@ class GpuHealthTest(unittest.TestCase):
                 liveness = client.get("/health")
                 self.assertEqual(liveness.status_code, 200)
                 self.assertEqual(liveness.json(), {
-                    "status": "ok", "model": server.ASR_MODEL_SIZE, "device": server.ASR_DEVICE,
+                    "status": "ok", "model": server.ASR_MODEL_SIZE,
+                    "default_model": server._enabled_engine_models()[server._default_engine()],
+                    "device": server.ASR_DEVICE,
                 })
 
     def test_v60_lifespan_owns_monitor(self):

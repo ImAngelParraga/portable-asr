@@ -52,10 +52,9 @@ class ParakeetRoutingTest(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         whisper.assert_not_called()
 
-    def test_v38_default_qwen_and_custom_selector_routing(self):
+    def test_v38_explicit_whisper_qwen_and_custom_selector_routing(self):
         with patch.object(asr_server, "ASR_QWEN_ENABLED", True):
-            for legacy in (None, "whisper-1", "large-v3-turbo", "legacy-name"):
-                self.assertEqual(asr_server._transcription_engine(legacy), "whisper")
+            self.assertEqual(asr_server._transcription_engine("whisper-1"), "whisper")
             self.assertEqual(asr_server._transcription_engine(asr_server.ASR_QWEN_MODEL_ID), "qwen")
         with patch.object(asr_server, "ASR_PARAKEET_MODEL_ID", "custom-parakeet"):
             self.assertEqual(asr_server._transcription_engine("custom-parakeet"), "parakeet")

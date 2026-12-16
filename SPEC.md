@@ -3,7 +3,7 @@
 §G
 G1: Make ASR service sole owner of transcription semantics: vocabulary biasing, cleanup, filler handling, correction, and optional translation.
 G2: Return final semantic transcript from audio endpoint so thin clients only present/insert received text.
-G3: Select Whisper, optional Qwen3-ASR, or optional Parakeet Ultra per request through existing OpenAI-compatible `model` field.
+G3: Select Whisper, optional Qwen3-ASR, or optional Parakeet Ultra per request through existing OpenAI-compatible `model` field; requests without explicit engine use configured default engine.
 G4: Advertise currently enabled transcription models to clients without exposing the cleanup LLM as an ASR choice.
 
 §C
@@ -14,14 +14,15 @@ C4: Post-processing remains optional; disabled/unavailable optional cleanup fail
 C5: Vocabulary context is bounded, sanitized, excluded from logs, and must not silently become permanent server state.
 C6: Translation never occurs implicitly. Request must select translation and target semantics explicitly.
 C7: Tests require no GPU, network, live Whisper, or live LLM.
-C8: Existing model names continue to select Whisper; Qwen3-ASR runs only when explicitly enabled and selected.
+C8: `whisper-1` continues to select Whisper; optional engines run only when enabled; requests without explicit engine use configured default (Parakeet Ultra when enabled, else Whisper).
 
 §I
 I.transcribe: `POST /v1/audio/transcriptions` accepts multipart audio, `model`, `temperature`, optional `language`, optional bounded `prompt`; returns final text after configured service processing.
 I.translate: Add explicit translation API contract before enabling client controls: OpenAI-compatible `POST /v1/audio/translations` for English, with separately documented/versioned extension if arbitrary target languages are supported.
 I.postprocess: `POST /v1/text/postprocess` and `POST /v1/chat/completions` expose service cleanup directly; audio endpoint may invoke same internal pipeline.
 I.config: Optional `ASR_POSTPROCESS_PROMPT_FILE` loads UTF-8 cleanup instructions at startup; per-request instruction takes precedence, unset retains built-in instructions. `ASR_POSTPROCESS_*` owns provider/model/token/timeout/prompt/failure policy; clients never receive these secrets.
-I.models: `model=qwen3-asr-1.7b` selects resident Qwen3-ASR when `ASR_QWEN_ENABLED=1`; all other legacy model values select Whisper. `ASR_QWEN_*` configures checkpoint, interpreter, and GPU placement.
+I.models: `model=whisper-1` selects Whisper; `model=qwen3-asr-1.7b` selects resident Qwen3-ASR when `ASR_QWEN_ENABLED=1`; missing, empty or other model values select default engine. `ASR_QWEN_*` configures checkpoint, interpreter, and GPU placement.
+I.default: `ASR_DEFAULT_ENGINE=auto|whisper|parakeet|qwen` selects engine for requests without explicit selector; `auto` (default) = Parakeet when enabled, else Whisper. `GET /health` reports `default_model` catalog ID.
 I.catalog: Authenticated `GET /v1/audio/models` lists transcription model IDs in OpenAI list format; `GET /v1/models` keeps its broader compatibility catalog.
 I.history: Optional `ASR_AUDIO_HISTORY_*` settings enable local diagnostic records; successful archived audio responses add `request_id`, failed archived requests return `X-Request-ID`. No HTTP archive access.
 I.parakeet: `model=parakeet-ultra` selects isolated worker only when `ASR_PARAKEET_ENABLED=1`; `ASR_PARAKEET_BACKEND=photon|cpp` selects Photon or local C-API library + GGUF. Other `ASR_PARAKEET_*` settings configure ID, interpreter, GPU, cache, residency, and optional local cleanup GPU handoff. Language detection automatic; vocabulary hints and temperature ignored.
@@ -75,7 +76,7 @@ V36: Cleanup preserves existing Spanish haber conjugations, including person, te
 
 V37: Enabled successful cleanup concatenates two or more separately spoken Spanish single-word cardinal or digit chunks after an explicit code separator, including mixed written chunks, before LLM and safety comparison; task/tarea/ticket/issue cues establish code context. Preserve chunk order, leading zeros, and source uppercase acronym prefixes in numeric codes, including existing codes and model-lowercased output; reject changed digits, prefixes, or surrounding words. Ordinary counts, conjunction-based or unsupported cardinals remain literal; disabled/unavailable cleanup retains raw failure behavior.
 
-V38: Parakeet selector defaults disabled, returns 400 when disabled, appears in authenticated catalogs only when enabled, preserves default/legacy Whisper and Qwen routing, and uses existing cleanup/history contracts without client changes.
+V38: Parakeet selector defaults disabled, returns 400 when disabled, appears in authenticated catalogs only when enabled, preserves explicit `whisper-1` and Qwen routing, and uses existing cleanup/history contracts without client changes.
 V39: Parakeet worker decodes WAV/AAC/M4A to request-local mono 16 kHz PCM, removes temporary audio on success/failure, never forwards unsupported language/prompt/temperature options, and returns sanitized failures without audio/transcript contents in logs.
 V40: Parakeet worker uses isolated Python/CUDA libraries and explicit GPU/cache configuration, overriding inherited Hugging Face hub cache aliases; optional shared-GPU mode stops local cleanup before inference and terminates nonresident worker before cleanup. Resident worker counts as service-owned; shutdown/failure cleans worker resources.
 V41: Cleanup shutdown reaps owned children and treats Linux zombie PIDs as exited, so GPU handoff does not wait for the stop timeout after the process already released its resources.
@@ -116,6 +117,8 @@ V61: Successful enabled cleanup prepares embedded `espacio guion espacio` / `spa
 
 V62: Optional heartbeat reporter never changes ASR inference or logs credentials/raw response bodies. Healthy GPU signals success; GPU unavailable, disabled or invalid health response signals explicit failure; unreachable or checking withholds ping for external timeout. Bounded HTTP requests and systemd runtime; only acknowledged pings count. Timer disabled until configured; no external calls in tests.
 
+V63: Requests with missing, empty or unknown `model` use configured default engine; `auto` resolves to Parakeet when enabled, else Whisper, so Whisper-only hosts need no config change. `whisper-1` always selects Whisper; Qwen/Parakeet selectors unchanged. Default naming unknown or disabled engine fails startup clearly; no silent fallback. Default never loads at startup; `/health` reports `default_model`; catalogs unchanged.
+
 §T
 id|status|task|detail|cites
 T1|.|Document semantic ownership|Document audio endpoint response as final transcript and service ownership of vocabulary, cleanup, filler policy, correction, post-processing, and translation.|G1,G2,V5,V8
@@ -125,7 +128,7 @@ T4|.|Translation contract|Implement and document `POST /v1/audio/translations` f
 T5|.|Compatibility matrix|Test legacy transcription request, language hint, prompt context, post-processing disabled/enabled/unavailable, and explicit translation without GPU/network/live models.|C7,V1,V2,V3,V6,V7,V8
 T6|x|Bilingual technical separators|Add symmetric Spanish/English technical cues, recover spoken hyphens/underscores from space-only cleanup output, and preserve ordinary-language uses.|I.postprocess,C3,C7,V10,V11
 T7|x|Bilingual formatted lists|Add explicit bullet/numbered list controls, shared item separator, implicit introduction colon, conservative comma inference, output validation, and offline bilingual regression tests.|I.postprocess,C3,C7,V12,V13
-T8|x|Optional Qwen3-ASR engine|Route model selector to resident Qwen worker, forward language/context, preserve Whisper default, document isolated runtime and verify on host.|I.models,C8,V15
+T8|x|Optional Qwen3-ASR engine|Route model selector to resident Qwen worker, forward language/context, preserve Whisper default (superseded by T35), document isolated runtime and verify on host.|I.models,C8,V15
 T9|x|ASR model catalog|Expose authenticated ASR-only model IDs so clients discover enabled engines without hardcoded choices.|I.catalog,G4,V17
 T10|x|Decode Qwen client audio|Normalize uploaded AAC/M4A and WAV through FFmpeg before Qwen inference, remove temporary PCM after each request, and cover failure without GPU or model downloads.|I.transcribe,I.models,V19
 T11|x|Protect numeric formatting|Canonicalize equivalent spoken cardinals for cleanup safety checks and test version numbers, surrounding words, and wrong values.|I.postprocess,V20
@@ -143,7 +146,7 @@ T19|x|Preserve explanatory que and haber forms|Protect bounded explanatory claus
 
 T20|x|Preserve numeric code chunks and acronym case|Prepare separate Spanish cardinal/digit chunks before cleanup; recognize ticket cues; preserve acronym case; test unchanged, numeric, spaced, wrong-value, leading-zero, and ordinary-prose output.|I.postprocess,I.transcribe,C3,C7,V26,V37
 
-T21|x|Optional Parakeet Ultra engine|Add Photon worker, optional catalog/routing/config, shared-GPU handoff and deployment support; verify offline contracts plus live WAV/M4A with unchanged default.|I.parakeet,I.catalog,I.transcribe,V38,V39,V40,V41
+T21|x|Optional Parakeet Ultra engine|Add Photon worker, optional catalog/routing/config, shared-GPU handoff and deployment support; verify offline contracts plus live WAV/M4A with unchanged default (superseded by T35).|I.parakeet,I.catalog,I.transcribe,V38,V39,V40,V41
 
 T22|x|Resident Ultra on Pascal|Support C++ runtime + Ultra GGUF; keep last selected ASR resident on one GPU, cleanup on its own GPU; verify context ownership, switching, audio formats, repeated requests, and live GPU residency.|I.parakeet,I.residency,I.transcribe,V38,V39,V42,V43
 
@@ -166,6 +169,7 @@ T32|x|Detect GPU driver readiness independently of liveness|Add periodic bounded
 T33|x|Support inline spaced hyphens|Prepare and protect bilingual spaced separator controls; verify reported label, repetition, ordinary mentions, and failure contracts.|I.postprocess,V61,C7
 
 T34|x|Report GPU readiness to external heartbeat monitor|Add opt-in independent user timer, sanitized status reporter, secret-excluding setup and offline tests.|I.healthchecks,V9,V60,V62,C7
+T35|x|Default to Parakeet Ultra|Route requests without explicit engine through configurable default, keep `whisper-1` on Whisper, fail startup on disabled default, report default in health; verify offline and live Spanish request without model.|G3,C8,I.models,I.default,V38,V63
 
 §B
 id|date|cause|fix
