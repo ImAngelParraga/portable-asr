@@ -8,6 +8,13 @@ from text_to_num import Token, find_numbers
 # Keep identifiers, addresses, paths and existing numeric literals in one token.
 _TOKENS = re.compile(r"`[^`\n]+`|(?:https?://|/)[^\s]+|\w+(?:[./@:+-]\w+)*|[^\w\s]|\n")
 _ARTICLES = {"un", "una"}
+_SENTENCE_BREAKS = re.compile(r"[.!?\n]")
+# Words that mark a sentence as Spanish; omits those common in English text.
+_SPANISH_CUES = frozenset("""
+    algo aquí calma claro como confianza cuando cuenta cuidado de del el en esa ese eso esta está
+    este esto fe le lista listo mi mucha mucho muy más para paciencia pero por preparada preparado
+    que respeto se si siempre sin su te tu un una y ánimo
+""".split())
 _SINGLE_DIGITS = {
     lang: {word: str(i) for i, word in enumerate(words.split())}
     for lang, words in {
@@ -32,6 +39,12 @@ class _Word(Token):
         return word
 
 
+def _in_spanish_sentence(text: str, start: int, end: int) -> bool:
+    before = _SENTENCE_BREAKS.split(text[:start])[-1]
+    after = _SENTENCE_BREAKS.split(text[end:], maxsplit=1)[0]
+    return not _SPANISH_CUES.isdisjoint(re.findall(r"\w+", f"{before} {after}".lower()))
+
+
 def _format_cardinals(text: str, language: str, *, auto: bool) -> str:
     words = [_Word(match) for match in _TOKENS.finditer(text)]
     replacements = []
@@ -44,6 +57,9 @@ def _format_cardinals(text: str, language: str, *, auto: bool) -> str:
         if number.is_ordinal or (phrase in _ARTICLES and standalone != phrase):
             continue
         if auto and language == "es" and phrase == "once" and standalone != phrase:
+            continue
+        # "Ten" is also the Spanish imperative of "tener".
+        if language == "en" and phrase == "ten" and _in_spanish_sentence(text, first.start(), last.end()):
             continue
         # A written multiplier can precede a spoken scale ("20 mil").
         if number.start and words[number.start - 1].text().isdigit() and first.group().lower() in {

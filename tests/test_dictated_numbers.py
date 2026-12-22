@@ -39,6 +39,20 @@ class DictatedNumbersTest(unittest.TestCase):
             with self.subTest(spoken=spoken):
                 self.assertEqual(format_dictated_numbers(spoken, "en"), expected)
 
+    def test_spanish_imperative_ten_is_not_a_number(self):
+        for language in (None, "en"):
+            for spoken, expected in (
+                ("Ten cuidado.", "Ten cuidado."),
+                ("Por favor, ten paciencia.", "Por favor, ten paciencia."),
+                ("Ten en cuenta esto. I have ten apples.", "Ten en cuenta esto. I have 10 apples."),
+                ("Give me ten minutes.", "Give me 10 minutes."),
+                ("Ten todo items in LA.", "10 todo items in LA."),
+                ("Ten thousand people.", "10000 people."),
+                ("Ten.", "10"),
+            ):
+                with self.subTest(language=language, spoken=spoken):
+                    self.assertEqual(format_dictated_numbers(spoken, language), expected)
+
     def test_plural_indefinites_are_never_number_parts(self):
         for language in (None, "es"):
             for spoken, expected in (
