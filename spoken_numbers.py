@@ -18,14 +18,12 @@ _SINGLE_DIGITS = {
 
 
 class _Word(Token):
-    def __init__(self, match: re.Match, *, preserve_o: bool):
+    def __init__(self, match: re.Match):
         self.match = match
-        self.preserve_o = preserve_o
 
     def not_a_number_part(self) -> bool:
-        # English accepts "o" as zero, but auto mode also handles Spanish alternatives.
-        word = self.match.group().lower()
-        return word in {"unos", "unas"} or (self.preserve_o and word == "o")
+        # The English parser reads "o" as zero, but Spanish speech can arrive tagged as English.
+        return self.match.group().lower() in {"unos", "unas", "o"}
 
     def text(self) -> str:
         word = self.match.group()
@@ -35,7 +33,7 @@ class _Word(Token):
 
 
 def _format_cardinals(text: str, language: str, *, auto: bool) -> str:
-    words = [_Word(match, preserve_o=auto) for match in _TOKENS.finditer(text)]
+    words = [_Word(match) for match in _TOKENS.finditer(text)]
     replacements = []
     end = 0
     standalone = text.strip(" .!?\t\n").lower()

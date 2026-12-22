@@ -27,7 +27,17 @@ class DictatedNumbersTest(unittest.TestCase):
             ):
                 with self.subTest(language=language, spoken=spoken):
                     self.assertEqual(format_dictated_numbers(spoken, language), expected)
-        self.assertEqual(format_dictated_numbers("o", "en"), "0")
+
+    def test_letter_o_is_never_zero_in_english(self):
+        for spoken, expected in (
+            ("Si te parece mucho o poco o correcto o no.", "Si te parece mucho o poco o correcto o no."),
+            ("The letter O.", "The letter O."),
+            ("o", "o"),
+            ("One o five.", "1 o 5."),
+            ("Zero.", "0"),
+        ):
+            with self.subTest(spoken=spoken):
+                self.assertEqual(format_dictated_numbers(spoken, "en"), expected)
 
     def test_plural_indefinites_are_never_number_parts(self):
         for language in (None, "es"):
