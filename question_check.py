@@ -28,6 +28,7 @@ _EXAMPLES = (
     (">>No sería más fácil ir andando.<<", "Q"), (">>Qué distancia hay hasta el pueblo.<<", "Q"),
 )
 _THRESHOLD = 0.65
+_CONTEXT_CHARS = 300
 _SENTENCE_RE = re.compile(r"\S(?:[^.!?\n]|[.](?=\w))*[.!?]?")
 _LIST_MARKER_RE = re.compile(r"(?:[-*+]|\d+[.)])\s")
 _STATEMENT_OPENING_RE = re.compile(
@@ -59,6 +60,10 @@ _SPANISH_WORDS = {
     "a", "al", "algo", "con", "de", "del", "el", "en", "es", "esta", "ha", "has", "hay", "la", "las", "lo", "los",
     "me", "no", "o", "para", "por", "que", "se", "si", "te", "un", "una", "y",
 }
+
+
+class CheckStopped(Exception):
+    """The caller cannot or will not judge more sentences."""
 
 
 def _plain(text: str) -> str:
@@ -119,18 +124,37 @@ def question_probability(result: dict) -> float:
     return weights["Q"] / total if total else 0.0
 
 
+def _with_context(text: str, sentence: re.Match) -> str:
+    """Mark the sentence inside its surroundings, cut at word boundaries so long texts stay cheap."""
+    before, after = text[:sentence.start()], text[sentence.end():]
+    if len(before) > _CONTEXT_CHARS:
+        before = before[-_CONTEXT_CHARS:].partition(" ")[2]
+    if len(after) > _CONTEXT_CHARS:
+        after = after[:_CONTEXT_CHARS].rpartition(" ")[0]
+    return f"{before}>>{sentence[0]}<<{after}"
+
+
+def _reads_as_question(text: str, sentence: re.Match, ask: Callable[[str], float]) -> bool:
+    alone = ask(f">>{sentence[0]}<<")
+    if (alone + 1) / 2 < _THRESHOLD:
+        return False
+    if sentence[0] == text:
+        return alone >= _THRESHOLD
+    return (alone + ask(_with_context(text, sentence))) / 2 >= _THRESHOLD
+
+
 def mark_questions(text: str, ask: Callable[[str], float]) -> str:
-    """Turn a statement into a question when it reads as one on average, alone and in context."""
+    """Turn a statement into a question when it reads as one on average, alone and in context.
+
+    `ask` may raise CheckStopped: questions found so far keep their marks.
+    """
     pieces, end = [], 0
     for sentence in _candidates(text):
-        marked = f">>{sentence[0]}<<"
-        alone = ask(marked)
-        if (alone + 1) / 2 < _THRESHOLD:
-            continue
-        in_context = text[:sentence.start()] + marked + text[sentence.end():]
-        average = alone if in_context == marked else (alone + ask(in_context)) / 2
-        if average < _THRESHOLD:
-            continue
+        try:
+            if not _reads_as_question(text, sentence, ask):
+                continue
+        except CheckStopped:
+            break
         pieces += [text[end:sentence.start()], _as_question(sentence[0])]
         end = sentence.end()
     return "".join(pieces) + text[end:]

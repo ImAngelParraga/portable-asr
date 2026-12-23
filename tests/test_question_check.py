@@ -64,6 +64,28 @@ class QuestionCheckTest(unittest.TestCase):
     def test_english_questions_have_no_opening_mark(self):
         self.assertEqual(self.mark("Did you send the file.", ["Did you send the file."]), "Did you send the file?")
 
+    def test_context_is_limited_in_long_texts(self):
+        text = f"{'antes ' * 200}fin. Queda pan. {'luego ' * 200}fin."
+        self.mark(text, ["Queda pan."])
+        in_context = next(marked for marked in self.asked if marked.count(">>Queda pan.<<") and len(marked) > 30)
+        self.assertLess(len(in_context), 620)
+        self.assertTrue(in_context.startswith("antes ") and in_context.endswith(" luego"))
+
+    def test_stopping_keeps_the_marks_already_found(self):
+        def ask(marked):
+            if ">>Segunda" in marked:
+                raise question_check.CheckStopped
+            return 1.0
+
+        self.assertEqual(question_check.mark_questions("Vienes hoy. Segunda frase aquí. Vienes mañana.", ask),
+                         "¿Vienes hoy? Segunda frase aquí. Vienes mañana.")
+
+    def test_service_stops_asking_after_the_budget(self):
+        raw = "Te ha llegado el paquete. Has cenado ya."
+        with patch.object(server, "ASR_POSTPROCESS_QUESTION_CHECK_BUDGET", -1):
+            final, chat = self.cleanup(raw, raw)
+        self.assertEqual((final, chat.call_count), (raw, 1))
+
     def cleanup(self, raw, model_output, *answers, enabled=True):
         replies = [{"choices": [{"message": {"content": model_output}}]}, *answers]
         with (

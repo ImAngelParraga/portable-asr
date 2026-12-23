@@ -93,6 +93,7 @@ ASR_POSTPROCESS_REPEAT_PENALTY = float(os.environ.get("ASR_POSTPROCESS_REPEAT_PE
 ASR_POSTPROCESS_VALIDATE_EDITS = os.environ.get("ASR_POSTPROCESS_VALIDATE_EDITS", "0") == "1"
 ASR_POSTPROCESS_VALIDATION_TIMEOUT = float(os.environ.get("ASR_POSTPROCESS_VALIDATION_TIMEOUT", "2"))
 ASR_POSTPROCESS_QUESTION_CHECK = os.environ.get("ASR_POSTPROCESS_QUESTION_CHECK", "0") == "1"
+ASR_POSTPROCESS_QUESTION_CHECK_BUDGET = float(os.environ.get("ASR_POSTPROCESS_QUESTION_CHECK_BUDGET", "2"))
 ASR_POSTPROCESS_CLI = os.environ.get("ASR_POSTPROCESS_CLI", "/opt/asr-llm/bin/llama-cli")
 ASR_POSTPROCESS_CONTEXT = os.environ.get("ASR_POSTPROCESS_CONTEXT", "8192")
 ASR_POSTPROCESS_CACHE_DIR = os.environ.get("ASR_POSTPROCESS_CACHE_DIR", "/opt/asr-llm/hf-cache")
@@ -3268,26 +3269,29 @@ def _quote_task_titles(source: str, corrected: str) -> str:
 
 
 def _mark_missed_questions(text: str) -> str:
-    """Add question marks to sentences the model reads as questions; keep the text if it cannot answer."""
+    """Add question marks to sentences the model reads as questions, within a fixed time budget."""
     if not ASR_POSTPROCESS_QUESTION_CHECK:
         return text
-    calls = 0
+    started = time.monotonic()
+    calls, stopped = 0, "no"
 
     def ask(marked_text: str) -> float:
-        nonlocal calls
+        nonlocal calls, stopped
+        if time.monotonic() - started > ASR_POSTPROCESS_QUESTION_CHECK_BUDGET:
+            stopped = "budget"
+            raise question_check.CheckStopped
         calls += 1
-        return question_check.question_probability(_llm_chat(
-            question_check.messages(marked_text), max_tokens=1, temperature=0.0, thinking=False,
-            postprocess_mode=True, letter_probabilities=True,
-        ))
+        try:
+            return question_check.question_probability(_llm_chat(
+                question_check.messages(marked_text), max_tokens=1, temperature=0.0, thinking=False,
+                postprocess_mode=True, letter_probabilities=True,
+            ))
+        except Exception as exc:
+            stopped = type(exc).__name__
+            raise question_check.CheckStopped from exc
 
-    started = time.monotonic()
-    try:
-        marked = question_check.mark_questions(text, ask)
-    except Exception as exc:
-        print(f"[llm] question check unavailable: {type(exc).__name__}")
-        return text
-    print(f"[llm] question check calls={calls} added={marked.count('?') - text.count('?')} "
+    marked = question_check.mark_questions(text, ask)
+    print(f"[llm] question check calls={calls} added={marked.count('?') - text.count('?')} stopped={stopped} "
           f"elapsed_ms={round((time.monotonic() - started) * 1000)}")
     return marked
 

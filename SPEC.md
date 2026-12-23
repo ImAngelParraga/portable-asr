@@ -125,7 +125,7 @@ V65: Opt-in `ASR_POSTPROCESS_EXAMPLE_TURNS` sends `Raw:`/`Clean:` examples after
 
 V66: Local cleanup startup appends opt-in `ASR_LLM_SERVER_EXTRA_ARGS` after its own arguments; default empty changes nothing.
 
-V67: Opt-in `ASR_POSTPROCESS_QUESTION_CHECK` asks the cleanup model, after every guard, whether each remaining statement was asked: one bounded single-token call alone and, when still possible, one in context; mark it only when the mean Q probability reaches the threshold. Never ask about marked sentences, list items, one-word sentences, indirect questions, attached-pronoun orders or English sentences without a question opening. Only punctuation and the first capital change; any failure keeps the text. Custom-instruction requests skip it. Logs counts and time, never text.
+V67: Opt-in `ASR_POSTPROCESS_QUESTION_CHECK` asks the cleanup model, after every guard, whether each remaining statement was asked: one bounded single-token call alone and, when still possible, one in context; mark it only when the mean Q probability reaches the threshold. Never ask about marked sentences, list items, one-word sentences, indirect questions, attached-pronoun orders or English sentences without a question opening. Context is at most 300 characters each side and `ASR_POSTPROCESS_QUESTION_CHECK_BUDGET` (default 2 s) stops further checks. Only punctuation and the first capital change; on failure or timeout marks already found stay and the rest is unchanged. Custom-instruction requests skip it. Logs counts and time, never text.
 
 §T
 id|status|task|detail|cites
