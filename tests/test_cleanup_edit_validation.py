@@ -43,7 +43,7 @@ class CleanupEditValidationTest(unittest.TestCase):
             with self.subTest(raw=raw):
                 final, chat = self.run_cleanup(raw, edited)
                 self.assertEqual(final, edited)
-                self.assertEqual(chat.call_count, 1 if raw.startswith("Voy hablar") else 2)
+                self.assertEqual(chat.call_count, 2 if "serividor" in raw else 1)
 
     def test_v48_bounded_ir_and_tener_function_insertions_need_no_audit(self):
         for raw, edited in [
@@ -106,6 +106,48 @@ class CleanupEditValidationTest(unittest.TestCase):
         final, chat = self.run_cleanup(raw, edited)
         self.assertEqual(final, edited)
         self.assertEqual(chat.call_count, 1)
+
+    def test_rejected_verb_change_keeps_question_marks_and_other_corrections(self):
+        raw = "Ya mando los documentos. Puedes revisar el serividor."
+        edited = "Ya mandó los documentos. ¿Puedes revisar el servidor?"
+        final, chat = self.run_cleanup(raw, edited, "A")
+        self.assertEqual(final, "Ya mando los documentos. ¿Puedes revisar el servidor?")
+        self.assertEqual(chat.call_count, 2)
+        final, _ = self.run_cleanup(raw, edited, "B")
+        self.assertEqual(final, "Ya mando los documentos. ¿Puedes revisar el serividor?")
+
+    def test_unaccented_text_recovers_accents_only_with_other_evidence(self):
+        for raw, edited in [
+            ("el medico me explico que la operacion fue rapida", "El médico me explicó que la operación fue rápida."),
+            ("mañana revisare la configuracion del teclado", "Mañana revisaré la configuración del teclado."),
+        ]:
+            with self.subTest(raw=raw):
+                self.assertEqual(self.run_cleanup(raw, edited, "B")[0], edited)
+        raw = "yo mando los documentos cuando termina la clase"
+        self.assertEqual(self.run_cleanup(raw, "Yo mandó los documentos cuando termina la clase.")[0],
+                         "Yo mando los documentos cuando termina la clase.")
+
+    def test_missing_ha_is_restored_only_before_a_participle(self):
+        self.assertEqual(self.run_cleanup("Se roto la lámpara y me dicho que no.", "Se ha roto la lámpara y me ha dicho que no.", "B")[0],
+                         "Se ha roto la lámpara y me ha dicho que no.")
+        for raw, edited in [("Lo dicho no cambia nada.", "Lo ha dicho no cambia nada."),
+                            ("Me pregunto si vendrá.", "Me ha pregunto si vendrá.")]:
+            with self.subTest(raw=raw):
+                self.assertEqual(self.run_cleanup(raw, edited, "B")[0], raw)
+
+    def test_restored_source_words_never_differ_from_the_source(self):
+        source = "Oye, mando el informe hoy. Puedes mirarlo antes de comer."
+        for edited in (
+            "Oye, mandé el informe. ¿Puedes mirarlo antes de comer?",
+            "Mando hoy el informe, oye. ¿Puedes mirarlo antes?",
+            "¿Oye, por qué mando el informe hoy? Puedes mirarlo antes de comer.",
+            "I will send the report today.", "", "¿?",
+        ):
+            with self.subTest(edited=edited):
+                restored = server._restore_source_words(source, edited)
+                self.assertEqual(server._comparison_words(restored), server._comparison_words(source))
+        self.assertEqual(server._restore_source_words(source, "Oye, mandé el hoy. ¿Puedes mirarlo antes de comer?"),
+                         "Oye, mando el informe hoy. ¿Puedes mirarlo antes de comer?")
 
     def test_v48_rejection_still_applies_explicit_question_control(self):
         final, _ = self.run_cleanup("Pregunta puedes revisar los documentos que mando.",

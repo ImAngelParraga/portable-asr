@@ -49,8 +49,12 @@ class ExpressionCommandTest(unittest.TestCase):
                 "Esto fue un fallito que vi en la aplicación",
                 "Esto fue un fallo que vi en la aplicación.",
             ),
-            "Esto fue un fallito que vi en la aplicación",
+            "Esto fue un fallito que vi en la aplicación.",
         )
+
+    def test_accents_do_not_count_as_a_removed_diminutive(self):
+        self.assertEqual(_protect_spanish_diminutive_rewrite("la economica del medico", "La económica del médico."),
+                         "La económica del médico.")
 
     def test_diminutive_preserved_allows_cleanup(self):
         self.assertEqual(

@@ -38,10 +38,27 @@ class QuantitySymbolsTest(unittest.TestCase):
 
     def test_v32_changed_currency_amount_and_words_are_rejected(self):
         raw = "paga doscientos euros mañana"
-        for output in ("Paga $200 mañana.", "Paga 201 € mañana.",
-                       "Paga 200 mañana.", "Paga 200 € hoy.", "Paga 200% mañana."):
+        for output, expected in (("Paga $200 mañana.", "paga 200 € mañana"), ("Paga 201 € mañana.", "Paga 200 € mañana."),
+                                 ("Paga 200 mañana.", "paga 200 € mañana"), ("Paga 200 € hoy.", "Paga 200 € mañana."),
+                                 ("Paga 200% mañana.", "paga 200 € mañana")):
             with self.subTest(output=output):
-                self.assertEqual(self.clean(raw, output), "paga 200 € mañana")
+                self.assertEqual(self.clean(raw, output), expected)
+
+    def test_spoken_thousands_match_equal_digits_only(self):
+        for raw, accepted, rejected in (
+            ("cuesta mil quinientos euros", "Cuesta 1.500 €.", "Cuesta 1.600 €."),
+            ("cuesta dos mil euros", "Cuesta 2000 €.", "Cuesta 200 €."),
+            ("desde enero de dos mil veintiséis", "Desde enero de 2026.", "Desde enero de 2025."),
+            ("it holds two thousand five hundred files", "It holds 2500 files.", "It holds 2050 files."),
+        ):
+            with self.subTest(raw=raw):
+                self.assertEqual(self.clean(raw, accepted), accepted)
+                self.assertEqual(self.clean(raw, rejected).rstrip(".").lower(), raw)
+
+    def test_article_before_a_percentage_is_kept(self):
+        for output in ("Ha subido un 12 % este año.", "Ha subido un doce por ciento este año."):
+            with self.subTest(output=output):
+                self.assertEqual(self.clean("ha subido un doce por ciento este año", output), "Ha subido un 12% este año.")
 
     def test_v32_ordinary_currency_mentions_and_unsupported_numbers_remain_literal(self):
         for raw in ("el euro sube frente al dólar", "euros y dólares", "euro dólar",

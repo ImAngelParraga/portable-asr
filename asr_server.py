@@ -2118,13 +2118,12 @@ def _spanish_diminutive_tokens(text: str) -> set[str]:
 
 def _protect_spanish_diminutive_rewrite(raw_text: str, corrected: str) -> str:
     """Reject rewrites that drop or normalize Spanish diminutive-style words."""
-    raw_diminutives = _spanish_diminutive_tokens(raw_text)
-    if not raw_diminutives:
-        return corrected
-    corrected_tokens = {token.lower() for token in re.findall(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+", corrected)}
-    if raw_diminutives - corrected_tokens:
-        print(f"[asr] post-processing removed diminutive(s): {', '.join(sorted(raw_diminutives - corrected_tokens))}; returning raw transcript")
-        return raw_text
+    corrected_tokens = set(_normalized_word_tokens(corrected))
+    removed = sorted(token for token in _spanish_diminutive_tokens(raw_text)
+                     if _normalized_plain_text(token) not in corrected_tokens)
+    if removed:
+        print(f"[asr] post-processing removed diminutive(s): {', '.join(removed)}; restoring source words")
+        return _restore_source_words(raw_text, corrected)
     return corrected
 
 def _normalized_plain_text(text: str) -> str:
@@ -2427,6 +2426,20 @@ def _spoken_number_at(tokens: list[str], index: int) -> tuple[str, int] | None:
         return str(_ENGLISH_UNITS[word]), 1
     return None
 
+def _spoken_cardinal_at(tokens: list[str], index: int) -> tuple[str, int] | None:
+    """Recognize exact cardinal phrases through 999999 for safety comparisons."""
+    leading = _spoken_number_at(tokens, index)
+    scale = index + (leading[1] if leading else 0)
+    if scale >= len(tokens) or tokens[scale] not in {"mil", "thousand"}:
+        return leading
+    if leading is None and tokens[scale] == "thousand":
+        return None
+    value = int(leading[0] if leading else 1) * 1000
+    rest = _spoken_number_at(tokens, scale + 1) if scale + 1 < len(tokens) else None
+    if rest is None or int(rest[0]) == 0:
+        return str(value), scale + 1 - index
+    return str(value + int(rest[0])), scale + 1 + rest[1] - index
+
 _SPANISH_NUMBER_WORDS = set(_SPANISH_UNITS) | set(_SPANISH_TENS) | set(_SPANISH_HUNDREDS)
 _QUANTITY_NUMBER_WORDS = (
     _SPANISH_NUMBER_WORDS
@@ -2447,6 +2460,7 @@ _QUANTITY_SUFFIX_RE = re.compile(
     r"(?P<unit>euros?\b|d[oó]lar(?:es)?\b|dollars?\b|por\s+ciento\b|percent\b|[€$%])",
     re.IGNORECASE,
 )
+_GROUPED_EURO_AMOUNT_RE = re.compile(r"(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?=(?:,\d+)?\s*€)")
 _QUANTITY_PREFIX_RE = re.compile(r"(?P<unit>[€$])\s*(?P<amount>\d+(?:[.,]\d+)*)")
 _NUMBERED_POINT_RE = re.compile(
     rf"\b(?P<prefix>(?:{'|'.join(_NUMBERED_POINT_DETERMINERS)})[ \t]+punto[ \t]+)"
@@ -2522,8 +2536,11 @@ def _format_quantity_symbols(text: str) -> str:
     """Format explicit amounts only, preserving currency and numeric precision."""
     def replace(match: re.Match) -> str:
         amount = match.group("amount")
+        article = ""
         if not amount[0].isdigit():
             tokens = re.findall(r"[a-z]+", _normalized_plain_text(amount))
+            if tokens[0] == "un" and len(tokens) > 1:
+                article, tokens = amount[:2] + " ", tokens[1:]
             tokens = ["uno" if token in {"un", "una"} else token for token in tokens]
             number = _spoken_number_at(tokens, 0)
             if number is None or number[1] != len(tokens):
@@ -2531,17 +2548,25 @@ def _format_quantity_symbols(text: str) -> str:
             amount = number[0]
         unit = _normalized_plain_text(match.group("unit"))
         if unit.startswith("euro") or unit == "€":
-            return f"{amount} €"
+            return f"{article}{amount} €"
         if unit.startswith(("dolar", "dollar")) or unit == "$":
-            return f"${amount}"
-        return f"{amount}%"
+            return f"{article}${amount}"
+        return f"{article}{amount}%"
 
     return _QUANTITY_SUFFIX_RE.sub(replace, _QUANTITY_PREFIX_RE.sub(replace, text))
+
+_SPELLED_CURRENCY_TOKENS = {
+    "euro": "quantityeuro", "euros": "quantityeuro",
+    "dolar": "quantitydollar", "dolares": "quantitydollar",
+    "dollar": "quantitydollar", "dollars": "quantitydollar",
+}
+
 
 def _meaningful_order_tokens(text: str) -> list[str]:
     # Symbols carry meaning: a changed or missing currency must fail comparison.
     text = _format_quantity_symbols(text)
     text = re.sub(r"\$(\d+(?:[.,]\d+)*)", r"\1 $", text)
+    text = _GROUPED_EURO_AMOUNT_RE.sub(lambda match: match[0].replace(".", ""), text)
     for symbol, token in (("€", "quantityeuro"), ("$", "quantitydollar"), ("%", "quantitypercent")):
         text = text.replace(symbol, f" {token} ")
     text = _normalized_plain_text(text)
@@ -2567,13 +2592,15 @@ def _meaningful_order_tokens(text: str) -> list[str]:
         if tokens[index] in ignored:
             index += 1
             continue
-        number = _spoken_number_at(tokens, index)
+        number = _spoken_cardinal_at(tokens, index)
         if number is not None:
             value, consumed = number
             result.append(value)
             index += consumed
             continue
-        result.append(tokens[index])
+        spelled_currency = _SPELLED_CURRENCY_TOKENS.get(tokens[index])
+        after_amount = bool(result) and result[-1].isdigit()
+        result.append(spelled_currency if spelled_currency and after_amount else tokens[index])
         index += 1
     return result
 
@@ -2643,6 +2670,52 @@ def _protect_formatted_list_rewrite(raw_text: str, prepared_text: str, corrected
         return prepared_text
     return corrected
 
+_SPANISH_INTERROGATIVES = {"qué", "quién", "quiénes", "cómo", "cuándo", "dónde", "cuál", "cuáles", "cuánto", "cuánta", "cuántos", "cuántas"}
+
+
+def _restore_source_words(source: str, corrected: str, rejected=lambda before, after: True) -> str:
+    """Undo rejected word changes while keeping the punctuation and capitals around them.
+
+    With the default predicate the result always has exactly the words of the source.
+    A broad rewrite or an invented question returns the source untouched.
+    """
+    source_words = list(re.finditer(r"\w+", source))
+    output_words = list(re.finditer(r"\w+", corrected))
+    left = [word[0].casefold() for word in source_words]
+    right = [word[0].casefold() for word in output_words]
+    if 2 * _lcs_length(left, right) <= max(len(left), len(right)):
+        return source
+    aligned = {}
+    for tag, start, end, out_start, out_end in difflib.SequenceMatcher(None, left, right, autojunk=False).get_opcodes():
+        if tag == "equal" or (tag == "replace" and end - start == out_end - out_start):
+            aligned.update(zip(range(start, end), range(out_start, out_end)))
+
+    pieces = [corrected[:output_words[0].start()] if aligned.get(0) == 0 else source[:source_words[0].start()]]
+    for index, word in enumerate(source_words):
+        output_index = aligned.get(index)
+        follows_output = output_index is not None and (
+            output_index == 0 if index == 0 else aligned.get(index - 1) == output_index - 1
+        )
+        output = output_words[output_index][0] if follows_output else word[0]
+        if follows_output and left[index] != right[output_index] and rejected(left[index], right[output_index]):
+            output = word[0][0].upper() + word[0][1:] if output[0].isupper() else word[0]
+        pieces.append(output)
+        last = index == len(source_words) - 1
+        if output_index is not None and (
+            output_index == len(output_words) - 1 if last else aligned.get(index + 1) == output_index + 1
+        ):
+            pieces.append(corrected[output_words[output_index].end():
+                                    len(corrected) if last else output_words[output_index + 1].start()])
+        else:
+            pieces.append(source[word.end():len(source) if last else source_words[index + 1].start()])
+    restored = "".join(pieces)
+    invented_question = any(word in _SPANISH_INTERROGATIVES for word in set(right) - set(left))
+    lost_marks = any(restored.count(mark) != corrected.count(mark) for mark in "¿?")
+    symbols = re.compile(r"[€$%*`]")
+    if invented_question or lost_marks or symbols.findall(restored) != symbols.findall(source):
+        return source
+    return restored
+
 def _protect_meaningful_order_rewrite(raw_text: str, corrected: str) -> str:
     """Reject broad rewrites that reorder or replace too many meaningful words."""
     raw_tokens = _meaningful_order_tokens(raw_text)
@@ -2661,9 +2734,9 @@ def _protect_meaningful_order_rewrite(raw_text: str, corrected: str) -> str:
     ):
         print(
             "[asr] post-processing changed meaningful word order/content "
-            f"too much ({preserved_ratio:.2f}, {added_ratio:.2f}); returning raw transcript"
+            f"too much ({preserved_ratio:.2f}, {added_ratio:.2f}); restoring source words"
         )
-        return raw_text
+        return _restore_source_words(raw_text, corrected)
     return corrected
 
 
@@ -2689,6 +2762,13 @@ def _spanish_verb_lexicon() -> dict[str, tuple[str, ...]] | None:
         return None
 
 
+def _is_spanish_verb_change(before: str, after: str, lexicon: dict) -> bool:
+    before_lemmas, after_lemmas = lexicon.get(before, ()), lexicon.get(after, ())
+    if before != after and any(lemma in after_lemmas for lemma in before_lemmas):
+        return True
+    return before != after and bool(before_lemmas) and _normalized_plain_text(before) == after
+
+
 def _has_spanish_verb_change(source_words: list[str], output_words: list[str], lexicon: dict) -> bool:
     left = [_normalized_plain_text(word) for word in source_words]
     right = [_normalized_plain_text(word) for word in output_words]
@@ -2698,49 +2778,79 @@ def _has_spanish_verb_change(source_words: list[str], output_words: list[str], l
         pairs = zip(source_words[start:end], output_words[out_start:out_end]) if end - start == out_end - out_start else (
             (before, after) for before in source_words[start:end] for after in output_words[out_start:out_end]
         )
-        for before, after in pairs:
-            if before == after:
-                continue
-            before_lemmas, after_lemmas = lexicon.get(before, ()), lexicon.get(after, ())
-            if any(lemma in after_lemmas for lemma in before_lemmas):
-                return True
-            if before_lemmas and _normalized_plain_text(before) == after:
-                return True
+        if any(_is_spanish_verb_change(before, after, lexicon) for before, after in pairs):
+            return True
     return False
 
 
+def _only_restores_missing_accents(source_words: list[str], output_words: list[str], lexicon: dict) -> bool:
+    """Tell unaccented typing from a tense change: some word that is not a verb must gain its accent too."""
+    if re.search(r"[áéíóú]", " ".join(source_words)):
+        return False
+    if [_normalized_plain_text(word) for word in source_words] != [_normalized_plain_text(word) for word in output_words]:
+        return False
+    return any(before != after and before not in lexicon for before, after in zip(source_words, output_words))
+
+
+_SPANISH_PARTICIPLE_RE = re.compile(
+    r"\w+(?:ad|id|íd)o|(?:\w*)(?:dicho|hecho|visto|puesto|escrito|abierto|vuelto|roto|muerto|cubierto|suelto)"
+)
+
+
 def _obvious_function_insertion(source_words: list[str], output_words: list[str], lexicon: dict) -> bool:
+    """Accept only inserted words that Spanish grammar requires between their neighbours."""
     changes = [op for op in difflib.SequenceMatcher(None, source_words, output_words, autojunk=False).get_opcodes()
                if op[0] != "equal"]
-    if len(changes) != 1:
-        return False
-    tag, start, _, out_start, out_end = changes[0]
-    if tag != "insert" or not 0 < start < len(source_words):
-        return False
-    inserted = output_words[out_start:out_end]
-    previous, following = source_words[start - 1:start + 1]
-    infinitive = following in lexicon.get(following, ())
-    return infinitive and (
-        (inserted == ["a"] and "ir" in lexicon.get(previous, ()))
-        or (inserted == ["que"] and "tener" in lexicon.get(previous, ()))
+
+    def required(tag: str, start: int, out_start: int, out_end: int) -> bool:
+        if tag != "insert" or not 0 < start < len(source_words):
+            return False
+        inserted = output_words[out_start:out_end]
+        previous, following = source_words[start - 1:start + 1]
+        if inserted == ["ha"]:
+            return (previous in {"me", "te", "se", "nos", "os", "le", "les"}
+                    and following in lexicon and bool(_SPANISH_PARTICIPLE_RE.fullmatch(following)))
+        infinitive = following in lexicon.get(following, ())
+        return infinitive and (
+            (inserted == ["a"] and "ir" in lexicon.get(previous, ()))
+            or (inserted == ["que"] and "tener" in lexicon.get(previous, ()))
+        )
+
+    return bool(changes) and all(
+        required(tag, start, out_start, out_end) for tag, start, _, out_start, out_end in changes
     )
+
+
+def _comparison_words(text: str) -> list[str]:
+    return re.findall(r"\w+", unicodedata.normalize("NFC", text).casefold())
 
 
 def _validate_cleanup_edit(source: str, corrected: str, system_prompt: str) -> str:
     if not ASR_POSTPROCESS_VALIDATE_EDITS:
         return corrected
-    source_words = re.findall(r"\w+", unicodedata.normalize("NFC", source).casefold())
-    output_words = re.findall(r"\w+", unicodedata.normalize("NFC", corrected).casefold())
+    source, corrected = unicodedata.normalize("NFC", source), unicodedata.normalize("NFC", corrected)
+    source_words, output_words = _comparison_words(source), _comparison_words(corrected)
     if source_words == output_words:
         return corrected
     lexicon = _spanish_verb_lexicon()
     if lexicon is None:
         return source
     negatives = {"no", "not", "never", "nunca", "jamás", "tampoco", "sin", "without"}
-    if ([word for word in source_words if word in negatives] != [word for word in output_words if word in negatives]
-            or _has_spanish_verb_change(source_words, output_words, lexicon)):
-        print("[asr] cleanup changed a verb form or negation; retaining prepared transcript")
-        return source
+    if [word for word in source_words if word in negatives] != [word for word in output_words if word in negatives]:
+        print("[asr] cleanup changed a negation; restoring source words")
+        return _restore_source_words(source, corrected)
+    if _only_restores_missing_accents(source_words, output_words, lexicon):
+        return corrected
+    if _has_spanish_verb_change(source_words, output_words, lexicon):
+        print("[asr] cleanup changed a verb form; restoring the source form")
+        corrected = _restore_source_words(
+            source, corrected, lambda before, after: _is_spanish_verb_change(before, after, lexicon)
+        )
+        output_words = _comparison_words(corrected)
+        if source_words == output_words:
+            return corrected
+        if _has_spanish_verb_change(source_words, output_words, lexicon):
+            return _restore_source_words(source, corrected)
     if (_meaningful_order_tokens(source) == _meaningful_order_tokens(corrected)
             or _obvious_function_insertion(source_words, output_words, lexicon)):
         return corrected
@@ -2758,7 +2868,7 @@ def _validate_cleanup_edit(source: str, corrected: str, system_prompt: str) -> s
         pass
     elapsed_ms = round((time.monotonic() - started) * 1000)
     print(f"[llm] cleanup edit validation verdict={verdict} elapsed_ms={elapsed_ms}")
-    return corrected if verdict == "accepted" else source
+    return corrected if verdict == "accepted" else _restore_source_words(source, corrected)
 
 _SPANISH_STANDALONE_LO_COMMANDS = {
     "implementa": "impleméntalo", "revisa": "revísalo", "prueba": "pruébalo",
@@ -2809,6 +2919,9 @@ def _restore_spanish_pronoun_sequence(raw_text: str, corrected: str) -> str | No
     corrected_pronouns = _spanish_pronoun_tokens(corrected)
     if len(raw_pronouns) != len(corrected_pronouns):
         return None
+    spoken = [word for word in re.findall(r"\w+", raw_text) if _spanish_pronoun_tokens(word)]
+    if len(spoken) != len(raw_pronouns):
+        return None
     raw_index = 0
 
     def replace_match(match: re.Match) -> str:
@@ -2816,7 +2929,7 @@ def _restore_spanish_pronoun_sequence(raw_text: str, corrected: str) -> str | No
         token = match.group(0)
         normalized = _normalized_plain_text(token)
         if raw_index < len(raw_pronouns) and normalized == corrected_pronouns[raw_index]:
-            replacement = raw_pronouns[raw_index]
+            replacement = token if normalized == raw_pronouns[raw_index] else spoken[raw_index].lower()
             raw_index += 1
             if token[:1].isupper():
                 return replacement.capitalize()
@@ -2839,8 +2952,8 @@ def _protect_spanish_pronoun_rewrite(raw_text: str, corrected: str) -> str:
         if restored is not None:
             print("[asr] post-processing changed Spanish pronoun(s); restored raw pronoun sequence")
             return restored
-        print("[asr] post-processing changed Spanish pronoun(s); returning raw transcript")
-        return raw_text
+        print("[asr] post-processing changed Spanish pronoun(s); restoring source words")
+        return _restore_source_words(raw_text, corrected)
     return corrected
 
 def _spanish_discourse_marker_tokens(text: str) -> list[str]:
@@ -2893,8 +3006,8 @@ def _protect_spanish_discourse_marker_rewrite(raw_text: str, corrected: str) -> 
         if restored is not None:
             print("[asr] post-processing changed Spanish discourse marker(s); restored raw marker sequence")
             return restored
-        print("[asr] post-processing changed Spanish discourse marker(s); returning raw transcript")
-        return raw_text
+        print("[asr] post-processing changed Spanish discourse marker(s); restoring source words")
+        return _restore_source_words(raw_text, corrected)
     return corrected
 
 async def _acquire_concurrency_slot(kind: str):

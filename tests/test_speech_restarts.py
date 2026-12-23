@@ -128,4 +128,4 @@ class SpeechRestartTest(unittest.TestCase):
     def test_v34_other_content_changes_are_rejected(self):
         raw = "Voy a, al edificio a las 5"
         self.assertEqual(self.cleanup(raw, "Voy al edificio a las 6.")[0],
-                         "Voy al edificio a las 5")
+                         "Voy al edificio a las 5.")
