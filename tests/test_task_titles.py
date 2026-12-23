@@ -30,6 +30,12 @@ class TaskTitleTest(unittest.TestCase):
         for titles in ([], ["tarea de comprobar los permisos"]):
             self.assertEqual(self.format_titles(text, text, titles), text)
 
+    def test_accepts_a_fenced_json_reply(self):
+        text = "Hay una tarea que dice Exportar informe."
+        reply = {"choices": [{"message": {"content": '```json\n["Exportar informe"]\n```'}}]}
+        with patch.object(asr_server, "_llm_chat", return_value=reply):
+            self.assertEqual(asr_server._quote_task_titles(text, text), "Hay una tarea que dice «Exportar informe».")
+
     def test_ordinary_dictation_needs_no_extra_inference(self):
         with patch.object(asr_server, "_llm_chat") as chat:
             self.assertEqual(asr_server._quote_task_titles("Hola.", "Hola."), "Hola.")

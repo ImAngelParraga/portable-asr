@@ -3240,7 +3240,8 @@ def _quote_task_titles(source: str, corrected: str) -> str:
              {"role": "user", "content": source}],
             max_tokens=min(1024, len(source) + 32),
         )
-        titles = json.loads(result["choices"][0]["message"]["content"])
+        reply = result["choices"][0]["message"]["content"].strip()
+        titles = json.loads(re.sub(r"\A```(?:json)?\s*|\s*```\Z", "", reply))
     except Exception as exc:
         print(f"[asr] task title extraction unavailable error_type={type(exc).__name__}")
         return corrected
