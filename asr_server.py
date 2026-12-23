@@ -36,6 +36,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 import question_check
+from rendered_prompts import RenderedPrompts
 from spoken_numbers import format_dictated_numbers
 from spoken_commands import CommandDictationError, parse_spoken_command, SPOKEN_LETTERS as _SPOKEN_LETTERS
 
@@ -113,6 +114,7 @@ ASR_LLM_BUSY_WAIT_TIMEOUT = int(os.environ.get("ASR_LLM_BUSY_WAIT_TIMEOUT", "600
 ASR_LLM_LOG_FILE = os.environ.get("ASR_LLM_LOG_FILE", "/opt/portable-asr/llama-server.log")
 ASR_LLM_PID_FILE = os.environ.get("ASR_LLM_PID_FILE", "/opt/portable-asr/llama-server.pid")
 ASR_LLM_CACHE_REUSE = int(os.environ.get("ASR_LLM_CACHE_REUSE", "256"))
+ASR_LLM_RENDERED_PROMPTS = os.environ.get("ASR_LLM_RENDERED_PROMPTS", "0") == "1"
 ASR_LLM_SERVER_EXTRA_ARGS = shlex.split(os.environ.get("ASR_LLM_SERVER_EXTRA_ARGS", ""))
 ASR_LLM_SPEC_TYPE = os.environ.get("ASR_LLM_SPEC_TYPE", "none").strip() or "none"
 ASR_LLM_SERVER_BIN = os.environ.get("ASR_LLM_SERVER_BIN", "/opt/asr-llm/bin/llama-server")
@@ -899,6 +901,20 @@ def _ensure_llm_server():
         raise TimeoutError(f"timed out waiting for GPU to start llama-server after: {last_error}")
     raise TimeoutError("timed out waiting for GPU to start llama-server")
 
+def _post_to_llm(path: str, payload: dict, timeout: float) -> dict:
+    req = urllib.request.Request(
+        f"{_llm_base_url().removesuffix('/v1')}{path}",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+_rendered_prompts = RenderedPrompts(_post_to_llm)
+
+
 def _llm_chat(
     messages: list[dict],
     max_tokens: int,
@@ -938,16 +954,11 @@ def _llm_chat(
         payload["chat_template_kwargs"] = {"enable_thinking": False}
         if _postprocess_uses_local_server():
             payload["grammar"] = 'root ::= "A" | "B"'
-    data = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(
-        f"{_llm_base_url()}/chat/completions",
-        data=data,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
     timeout = min(ASR_POSTPROCESS_TIMEOUT, ASR_POSTPROCESS_VALIDATION_TIMEOUT) if validation_mode or letter_probabilities else ASR_POSTPROCESS_TIMEOUT
-    with urllib.request.urlopen(req, timeout=timeout) as response:
-        result = json.loads(response.read().decode("utf-8"))
+    if ASR_LLM_RENDERED_PROMPTS and postprocess_mode and _postprocess_uses_local_server():
+        result = _rendered_prompts.chat(payload, timeout)
+    else:
+        result = _post_to_llm("/v1/chat/completions", payload, timeout)
     _llm_last_used = time.monotonic()
     return result
 

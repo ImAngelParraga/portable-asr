@@ -127,6 +127,8 @@ V66: Local cleanup startup appends opt-in `ASR_LLM_SERVER_EXTRA_ARGS` after its 
 
 V67: Opt-in `ASR_POSTPROCESS_QUESTION_CHECK` asks the cleanup model, after every guard, whether each remaining statement was asked: one bounded single-token call alone and, when still possible, one in context; mark it only when the mean Q probability reaches the threshold. Never ask about marked sentences, list items, one-word sentences, indirect questions, attached-pronoun orders or English sentences without a question opening. Context is at most 300 characters each side and `ASR_POSTPROCESS_QUESTION_CHECK_BUDGET` (default 2 s) stops further checks. Only punctuation and the first capital change; on failure or timeout marks already found stay and the rest is unchanged. Custom-instruction requests skip it. Logs counts and time, never text.
 
+V68: Opt-in `ASR_LLM_RENDERED_PROMPTS` applies to local cleanup-mode requests only. The first request with a prefix uses chat completions; later ones send the rendered template with the new last message to `/completion`. A response that reused less than it processed forgets the prefix. Template failures keep chat completions; results keep the chat shape.
+
 §T
 id|status|task|detail|cites
 T1|.|Document semantic ownership|Document audio endpoint response as final transcript and service ownership of vocabulary, cleanup, filler policy, correction, post-processing, and translation.|G1,G2,V5,V8

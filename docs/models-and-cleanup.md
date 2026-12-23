@@ -106,3 +106,5 @@ ASR_LLM_SERVER_EXTRA_ARGS="-np 3 -kvu --cache-ram 0"
 ```
 
 The third slot keeps task-title extraction from evicting the others. Do not use `--cache-ram 0` with a single slot: each switch then reprocesses the whole prompt.
+
+`ASR_LLM_RENDERED_PROMPTS=1` renders each prompt's chat template once and reuses it, instead of on every call. It helps most with hybrid models such as Qwen3.5, where llama-server also saves the model state at every new user message.
