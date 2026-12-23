@@ -29,6 +29,8 @@ For an ambiguous sentence, say `pregunta` at its beginning: `ya terminé. pregun
 
 Question controls are prepared before LLM cleanup and their boundaries are enforced afterward. If model output changes the words or merges the controlled sentence with surrounding speech, the service restores the prepared source text conservatively. Disabled or unavailable optional post-processing retains its existing raw-text fallback.
 
+`ASR_POSTPROCESS_QUESTION_CHECK=1` adds a second look at sentences the ASR ended with a full stop: the cleanup model answers one letter per sentence, and clear questions gain their marks. It costs one or two short model calls per sentence and depends on the model: measure false questions with your own before enabling it.
+
 The cleanup LLM receives text, not audio. It cannot recover intonation alone: an ambiguous `mañana vienes` stays declarative unless context or a control establishes a question. Automatic question formatting is model dependent; the explicit control provides a deterministic fallback. A bounded set of Spanish indirect-question and ability-explanation prefixes, including `no sé`, `dime cómo`, `con este permiso`, and `gracias a`, is protected against invented questions. Existing question punctuation or an explicit control overrides that protection.
 
 ## Spoken Formatted Lists

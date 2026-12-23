@@ -96,3 +96,13 @@ The service installer copies the bundled template to that location. For the fore
 Leave the setting unset to use the built-in audio cleanup prompt, which needs no prompt file. It adds the service's optional [dictation controls](dictation.md). A per-request `instruction` replaces the LLM instructions only: deterministic formatting and safety checks still apply, including recognized voice controls. The audio request's `prompt` field remains vocabulary context. Per-request text cleanup instructions take precedence over the configured file.
 
 Spanish clock references with explicit time cues are formatted as `H:MM`: `a las seis y media` → `a las 6:30`, `son las tres y cuarto` → `son las 3:15`, and `a las ocho menos cuarto` → `a las 7:45`. The service preserves stated time-of-day wording and does not infer AM/PM. Durations and ambiguous phrases remain literal. This formatting requires successful enabled cleanup.
+
+## Server slots for the question check
+
+The question check alternates between two prompts. With one llama-server slot, every switch copies the prompt state to RAM. Give each prompt its own slot and turn the copy off:
+
+```bash
+ASR_LLM_SERVER_EXTRA_ARGS="-np 3 -kvu --cache-ram 0"
+```
+
+The third slot keeps task-title extraction from evicting the others. Do not use `--cache-ram 0` with a single slot: each switch then reprocesses the whole prompt.

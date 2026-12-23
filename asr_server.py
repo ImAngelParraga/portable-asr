@@ -35,6 +35,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
+import question_check
 from spoken_numbers import format_dictated_numbers
 from spoken_commands import CommandDictationError, parse_spoken_command, SPOKEN_LETTERS as _SPOKEN_LETTERS
 
@@ -91,6 +92,7 @@ ASR_POSTPROCESS_TIMEOUT = int(os.environ.get("ASR_POSTPROCESS_TIMEOUT", "180"))
 ASR_POSTPROCESS_REPEAT_PENALTY = float(os.environ.get("ASR_POSTPROCESS_REPEAT_PENALTY", "1.18"))
 ASR_POSTPROCESS_VALIDATE_EDITS = os.environ.get("ASR_POSTPROCESS_VALIDATE_EDITS", "0") == "1"
 ASR_POSTPROCESS_VALIDATION_TIMEOUT = float(os.environ.get("ASR_POSTPROCESS_VALIDATION_TIMEOUT", "2"))
+ASR_POSTPROCESS_QUESTION_CHECK = os.environ.get("ASR_POSTPROCESS_QUESTION_CHECK", "0") == "1"
 ASR_POSTPROCESS_CLI = os.environ.get("ASR_POSTPROCESS_CLI", "/opt/asr-llm/bin/llama-cli")
 ASR_POSTPROCESS_CONTEXT = os.environ.get("ASR_POSTPROCESS_CONTEXT", "8192")
 ASR_POSTPROCESS_CACHE_DIR = os.environ.get("ASR_POSTPROCESS_CACHE_DIR", "/opt/asr-llm/hf-cache")
@@ -903,6 +905,7 @@ def _llm_chat(
     thinking: bool = False,
     postprocess_mode: bool = False,
     validation_mode: bool = False,
+    letter_probabilities: bool = False,
 ) -> dict:
     global _llm_last_used
     _llm_last_used = time.monotonic()
@@ -925,6 +928,9 @@ def _llm_chat(
         payload["cache_prompt"] = True
         payload["cache_reuse"] = ASR_LLM_CACHE_REUSE
         payload["timings_per_token"] = True
+    if letter_probabilities:
+        payload["logprobs"] = True
+        payload["top_logprobs"] = 10
     if validation_mode:
         payload["max_tokens"] = 1
         payload["temperature"] = 0.0
@@ -938,7 +944,7 @@ def _llm_chat(
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    timeout = min(ASR_POSTPROCESS_TIMEOUT, ASR_POSTPROCESS_VALIDATION_TIMEOUT) if validation_mode else ASR_POSTPROCESS_TIMEOUT
+    timeout = min(ASR_POSTPROCESS_TIMEOUT, ASR_POSTPROCESS_VALIDATION_TIMEOUT) if validation_mode or letter_probabilities else ASR_POSTPROCESS_TIMEOUT
     with urllib.request.urlopen(req, timeout=timeout) as response:
         result = json.loads(response.read().decode("utf-8"))
     _llm_last_used = time.monotonic()
@@ -3261,6 +3267,31 @@ def _quote_task_titles(source: str, corrected: str) -> str:
     return "".join(pieces) + corrected[end:]
 
 
+def _mark_missed_questions(text: str) -> str:
+    """Add question marks to sentences the model reads as questions; keep the text if it cannot answer."""
+    if not ASR_POSTPROCESS_QUESTION_CHECK:
+        return text
+    calls = 0
+
+    def ask(marked_text: str) -> float:
+        nonlocal calls
+        calls += 1
+        return question_check.question_probability(_llm_chat(
+            question_check.messages(marked_text), max_tokens=1, temperature=0.0, thinking=False,
+            postprocess_mode=True, letter_probabilities=True,
+        ))
+
+    started = time.monotonic()
+    try:
+        marked = question_check.mark_questions(text, ask)
+    except Exception as exc:
+        print(f"[llm] question check unavailable: {type(exc).__name__}")
+        return text
+    print(f"[llm] question check calls={calls} added={marked.count('?') - text.count('?')} "
+          f"elapsed_ms={round((time.monotonic() - started) * 1000)}")
+    return marked
+
+
 def _postprocess_transcript(
     raw_text: str,
     instruction: str | None = None,
@@ -3373,6 +3404,7 @@ def _postprocess_transcript(
         print(f"[asr] {message}; returning raw transcript")
         return raw_text
     if not (instruction and instruction.strip()):
+        corrected = _mark_missed_questions(corrected)
         return _paragraph_long_prose(_quote_task_titles(prepared_text, corrected))
     return corrected
 
