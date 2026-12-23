@@ -2821,6 +2821,25 @@ def _obvious_function_insertion(source_words: list[str], output_words: list[str]
     )
 
 
+def _changed_excerpts(source: str, corrected: str, context: int = 15) -> tuple[str, str]:
+    """Cut both texts to the changed words plus shared context, so an audit reads only what differs."""
+    source_words, output_words = (list(re.finditer(r"\w+", text)) for text in (source, corrected))
+    left, right = ([word[0].casefold() for word in words] for words in (source_words, output_words))
+    before = 0
+    while before < min(len(left), len(right)) and left[before] == right[before]:
+        before += 1
+    after = 0
+    while after < min(len(left), len(right)) - before and left[-1 - after] == right[-1 - after]:
+        after += 1
+    first, trailing = max(0, before - context), max(0, after - context)
+
+    def cut(text: str, words: list[re.Match]) -> str:
+        start = words[first].start() if first else 0
+        return text[start:words[-1 - trailing].end() if trailing else len(text)]
+
+    return cut(source, source_words), cut(corrected, output_words)
+
+
 def _comparison_words(text: str) -> list[str]:
     return re.findall(r"\w+", unicodedata.normalize("NFC", text).casefold())
 
@@ -2856,10 +2875,11 @@ def _validate_cleanup_edit(source: str, corrected: str, system_prompt: str) -> s
         return corrected
     started = time.monotonic()
     verdict = "unavailable"
+    audited_source, audited_output = _changed_excerpts(source, corrected)
     try:
         result = _llm_chat(
             [{"role": "system", "content": system_prompt + "\n" + _CLEANUP_EDIT_AUDIT},
-             {"role": "user", "content": json.dumps({"RAW": source, "EDITED": corrected}, ensure_ascii=False)}],
+             {"role": "user", "content": json.dumps({"RAW": audited_source, "EDITED": audited_output}, ensure_ascii=False)}],
             max_tokens=1, temperature=0.0, thinking=False, postprocess_mode=True, validation_mode=True,
         )
         answer = result.get("choices", [{}])[0].get("message", {}).get("content", "").strip()

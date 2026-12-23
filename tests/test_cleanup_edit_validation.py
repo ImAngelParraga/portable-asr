@@ -135,6 +135,19 @@ class CleanupEditValidationTest(unittest.TestCase):
             with self.subTest(raw=raw):
                 self.assertEqual(self.run_cleanup(raw, edited, "B")[0], raw)
 
+    def test_audit_reads_only_the_changed_words_and_their_context(self):
+        filler = " ".join(["palabra"] * 40)
+        raw = f"{filler}. La respuesta del serividor tarda. {filler}."
+        self.assertEqual(self.run_cleanup(raw, raw.replace("serividor", "servidor"))[0], raw.replace("serividor", "servidor"))
+        _, chat = self.run_cleanup(raw, raw.replace("serividor", "servidor"))
+        audited = json.loads(chat.call_args.args[0][1]["content"])
+        self.assertIn("respuesta del serividor tarda", audited["RAW"])
+        self.assertIn("respuesta del servidor tarda", audited["EDITED"])
+        self.assertLess(len(audited["RAW"].split()), 35)
+        for source, edited in (("uno dos", "uno dos tres"), ("uno uno", "uno"), ("a b c", "x y")):
+            with self.subTest(source=source):
+                self.assertEqual(server._changed_excerpts(source, edited), (source, edited))
+
     def test_restored_source_words_never_differ_from_the_source(self):
         source = "Oye, mando el informe hoy. Puedes mirarlo antes de comer."
         for edited in (
