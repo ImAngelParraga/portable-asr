@@ -121,6 +121,10 @@ V63: Requests with missing, empty or unknown `model` use configured default engi
 
 V64: When a safety guard rejects changed words, restore the source words and keep the model's punctuation, capitals and question marks around them; undo only the offending word for verb changes. Return the source untouched when at most half the words match, a question word was invented, a question mark would be lost, or a currency/percent symbol differs. Diminutive and pronoun checks ignore accent-only changes.
 
+V65: Opt-in `ASR_POSTPROCESS_EXAMPLE_TURNS` sends `Raw:`/`Clean:` examples after an `Examples:` heading as earlier chat turns and puts audit instructions in the last user message. Off, or without parsable examples, requests keep the single system prompt.
+
+V66: Local cleanup startup appends opt-in `ASR_LLM_SERVER_EXTRA_ARGS` after its own arguments; default empty changes nothing.
+
 §T
 id|status|task|detail|cites
 T1|.|Document semantic ownership|Document audio endpoint response as final transcript and service ownership of vocabulary, cleanup, filler policy, correction, post-processing, and translation.|G1,G2,V5,V8

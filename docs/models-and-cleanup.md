@@ -89,6 +89,8 @@ To use this generic prompt for all audio dictation and default text cleanup, set
 ASR_POSTPROCESS_PROMPT_FILE=/opt/portable-asr/config/cleanup-prompt.txt
 ```
 
+[config/cleanup-prompt-short.txt](../config/cleanup-prompt-short.txt) is a shorter alternative for small models. Use it with `ASR_POSTPROCESS_EXAMPLE_TURNS=1`, which sends its examples as chat turns.
+
 The service installer copies the bundled template to that location. For the foreground quickstart, export `ASR_POSTPROCESS_PROMPT_FILE="$PWD/config/cleanup-prompt.txt"` before starting Python. Restart after changing the file; missing, unreadable, empty, or invalid UTF-8 files fail startup rather than silently selecting another prompt. Store personal customizations in a separate file so reinstalling the bundled template does not overwrite them.
 
 Leave the setting unset to use the built-in audio cleanup prompt, which needs no prompt file. It adds the service's optional [dictation controls](dictation.md). A per-request `instruction` replaces the LLM instructions only: deterministic formatting and safety checks still apply, including recognized voice controls. The audio request's `prompt` field remains vocabulary context. Per-request text cleanup instructions take precedence over the configured file.

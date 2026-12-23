@@ -123,6 +123,19 @@ class RuntimeConfigTest(unittest.TestCase):
                     self.assertEqual(command.count("--spec-type"), 1)
                     self.assertEqual(command[command.index("--spec-type") + 1], "ngram-mod")
 
+    def test_v66_extra_server_arguments_follow_the_defaults(self):
+        with (
+            patch.object(asr_server, "ASR_LLM_SERVER_EXTRA_ARGS", ["-np", "2"]),
+            patch.object(asr_server, "_llm_process", None),
+            patch.object(asr_server, "_llm_health", side_effect=[False, True]),
+            patch.object(asr_server, "_gpu_watch_enabled", return_value=False),
+            patch.object(asr_server, "open", mock_open(), create=True),
+            patch.object(asr_server.Path, "write_text"),
+            patch.object(asr_server.subprocess, "Popen", return_value=Mock(poll=Mock(return_value=None))) as spawn,
+        ):
+            asr_server._start_llm_server()
+        self.assertEqual(spawn.call_args.args[0][-2:], ["-np", "2"])
+
     def test_v48_local_audit_has_bounded_grammar_and_timeout(self):
         with (
             patch.object(asr_server, "ASR_POSTPROCESS_PROVIDER", "local-llama"),
