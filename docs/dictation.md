@@ -2,6 +2,8 @@
 
 Ordinary Spanish and English audio dictation uses digits even with optional
 cleanup disabled. For example, “tengo dos archivos” gives “tengo 2 archivos”.
+Numbers that read as prose stay as words: “cada uno de ellos”, “los dos”, “de dos
+en dos”, “desde cero”. Labels, lists and ranges use digits: “paso 1”, “del 1 al 10”.
 For a numeric field, dictate the number on its own. “Cuarenta y dos” gives
 `42`, and “cero cero siete uno” gives `0071`.
 

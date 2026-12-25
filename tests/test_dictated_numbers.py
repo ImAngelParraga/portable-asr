@@ -65,6 +65,41 @@ class DictatedNumbersTest(unittest.TestCase):
                 with self.subTest(language=language, spoken=spoken):
                     self.assertEqual(format_dictated_numbers(spoken, language), expected)
 
+    def test_prose_numbers_stay_as_words(self):
+        for spoken, language in (
+            ("Cada uno de ellos.", "es"),
+            ("Uno de los problemas es este.", None),
+            ("Van uno a uno.", None),
+            ("No quiero uno nuevo.", "es"),
+            ("Los dos son buenos.", None),
+            ("Ellos tres vienen.", "es"),
+            ("Van de dos en dos.", None),
+            ("Una de dos.", None),
+            ("Hay que empezar de cero.", "es"),
+            ("Uno, que falta tiempo. Y dos, que no hay dinero.", None),
+            ("No one knows which one failed.", "en"),
+            ("The two are fine.", "en"),
+        ):
+            with self.subTest(spoken=spoken):
+                self.assertEqual(format_dictated_numbers(spoken, language), spoken)
+
+    def test_figures_next_to_prose_words_use_digits(self):
+        for spoken, language, expected in (
+            ("El punto uno es claro.", None, "El punto 1 es claro."),
+            ("Uno, dos, tres.", "es", "1, 2, 3."),
+            ("Del uno al veinte.", None, "Del 1 al 20."),
+            ("De cero a diez.", "es", "De 0 a 10."),
+            ("Uno de cada dos falla.", "es", "1 de cada 2 falla."),
+            ("El uno de enero.", None, "El 1 de enero."),
+            ("Las dos o tres veces.", "es", "Las 2 o 3 veces."),
+            ("Quedamos a las dos.", None, "Quedamos a las 2."),
+            ("Los dos mil euros.", "es", "Los 2000 euros."),
+            ("Hay treinta y uno.", None, "Hay 31."),
+            ("Step one takes two minutes.", "en", "Step 1 takes 2 minutes."),
+        ):
+            with self.subTest(spoken=spoken):
+                self.assertEqual(format_dictated_numbers(spoken, language), expected)
+
     def test_prose_and_literal_boundaries(self):
         for spoken, language, expected in (
             ("Una caja tiene once piezas y un sello.", "es", "Una caja tiene 11 piezas y un sello."),
