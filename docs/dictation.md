@@ -7,6 +7,9 @@ en dos”, “desde cero”. Labels, lists and ranges use digits: “paso 1”, 
 For a numeric field, dictate the number on its own. “Cuarenta y dos” gives
 `42`, and “cero cero siete uno” gives `0071`.
 
+With cleanup enabled, text of 100 words or more is split into paragraphs of about
+80 words at sentence boundaries.
+
 These controls are available with the built-in cleanup pipeline when post-processing is enabled. They are optional. Ordinary dictation needs no spoken commands.
 
 ## Inline spaced hyphens
