@@ -35,10 +35,11 @@ _STATEMENT_OPENING_RE = re.compile(
     r"^(?:(?:y|pero|bueno|vale|pues|ademas|entonces|aparte|tambien|por favor|and|but|so)[\s,]+)*"
     r"(?:(?:me|nos) (?:gustaria|encantaria|pregunto)|quiero|queria|quisiera|necesito|"
     r"no (?:se|entiendo|recuerdo|sabia|tengo claro)|ya se|creo|"
+    r"a lo mejor|quizas?|"
     r"dime|dile|avisame|preguntale|pregunta|averigua|mira|explicame|recuerdame|cuentame|"
     r"i (?:want|need|would|think|know|wonder)|tell me|let me know)\b"
 )
-_LEADING_CLAUSE_RE = re.compile(r"^(?:[a-z]+[\s,]+)?(?:cuando|si|como|aunque|when|if)\b[^,]*,")
+_LEADING_CLAUSE_RE = re.compile(r"^(?:(?:por cierto|[a-z]+)[\s,]+)?(?:cuando|si|como|aunque|when|if)\b[^,]*,")
 _ACCENTED_OPENING_RE = re.compile(r"\W*(?:\w+[\s,]+)?(?:cuándo|cómo|sí)\b")
 _INDIRECT_REQUEST_RE = re.compile(r"\b(?:me gustaria|no se si|lo que (?:tu )?prefieras)\b")
 _CONNECTORS = {"y", "pero", "bueno", "vale", "pues", "entonces", "and", "but", "so", "ok", "okay"}

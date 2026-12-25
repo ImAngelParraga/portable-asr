@@ -58,6 +58,13 @@ class QuestionCheckTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertTrue(self.mark(text, [text]).endswith("?"))
 
+    def test_offers_and_suppositions_are_never_asked(self):
+        for text in ("Por cierto, si te apetece probarlo, dímelo y te paso una clave.",
+                     "A lo mejor te pido clases y todo.", "Quizás me paso luego."):
+            with self.subTest(text=text):
+                self.assertEqual(self.mark(text, [text]), text)
+                self.assertEqual(self.asked, [])
+
     def test_accented_openings_with_a_comma_are_still_asked(self):
         self.assertEqual(self.mark("Cómo lo ves, por cierto.", ["Cómo lo ves, por cierto."]), "¿Cómo lo ves, por cierto?")
 
