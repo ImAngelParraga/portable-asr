@@ -32,11 +32,12 @@ _CONTEXT_CHARS = 300
 _SENTENCE_RE = re.compile(r"\S(?:[^.!?\n]|[.](?=\w))*[.!?]?")
 _LIST_MARKER_RE = re.compile(r"(?:[-*+]|\d+[.)])\s")
 _STATEMENT_OPENING_RE = re.compile(
-    r"^(?:(?:y|pero|bueno|vale|pues|ademas|entonces|aparte|tambien|por favor|and|but|so)[\s,]+)*"
+    r"^(?:(?:y|pero|bueno|vale|pues|ademas|entonces|aparte|tambien|ahora|luego|despues|por favor|and|but|so)[\s,]+)*"
     r"(?:(?:me|nos) (?:gustaria|encantaria|pregunto)|quiero|queria|quisiera|necesito|"
     r"no (?:se|entiendo|recuerdo|sabia|tengo claro)|ya se|creo|"
     r"a lo mejor|quizas?|"
     r"dime|dile|avisame|preguntale|pregunta|averigua|mira|explicame|recuerdame|cuentame|"
+    r"intenta|comprueba|revisa|calcula|compara|resume|investiga|analiza|escribe|anade|crea|prepara|actualiza|haz|"
     r"i (?:want|need|would|think|know|wonder)|tell me|let me know)\b"
 )
 _LEADING_CLAUSE_RE = re.compile(r"^(?:(?:por cierto|[a-z]+)[\s,]+)?(?:cuando|si|como|aunque|when|if)\b[^,]*,")

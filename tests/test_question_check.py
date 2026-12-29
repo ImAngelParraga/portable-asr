@@ -58,6 +58,16 @@ class QuestionCheckTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertTrue(self.mark(text, [text]).endswith("?"))
 
+    def test_orders_that_look_like_third_person_are_never_asked(self):
+        for text in ("Intenta estimar la superficie de la casa en base a esto.", "Y luego comprueba si funciona con el móvil.",
+                     "Resume este documento en tres puntos.", "Añade un botón para cerrar la ventana."):
+            with self.subTest(text=text):
+                self.assertEqual(self.mark(text, [text]), text)
+                self.assertEqual(self.asked, [])
+        for text in ("Funciona bien el micrófono.", "Ahora funciona el micrófono.", "Cambia algo si lo hago mañana.", "Intentas venir mañana."):
+            with self.subTest(text=text):
+                self.assertTrue(self.mark(text, [text]).endswith("?"))
+
     def test_offers_and_suppositions_are_never_asked(self):
         for text in ("Por cierto, si te apetece probarlo, dímelo y te paso una clave.",
                      "A lo mejor te pido clases y todo.", "Quizás me paso luego."):
