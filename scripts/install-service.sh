@@ -26,6 +26,7 @@ install -m 644 -o "${SERVICE_USER}" -g "${SERVICE_GROUP}" "${PROJECT_DIR}/questi
 install -m 644 -o "${SERVICE_USER}" -g "${SERVICE_GROUP}" "${PROJECT_DIR}/paragraphs.py" "${ASR_DIR}/paragraphs.py"
 install -m 644 -o "${SERVICE_USER}" -g "${SERVICE_GROUP}" "${PROJECT_DIR}/rendered_prompts.py" "${ASR_DIR}/rendered_prompts.py"
 install -m 644 -o "${SERVICE_USER}" -g "${SERVICE_GROUP}" "${PROJECT_DIR}/spoken_commands.py" "${ASR_DIR}/spoken_commands.py"
+install -m 644 -o "${SERVICE_USER}" -g "${SERVICE_GROUP}" "${PROJECT_DIR}/spoken_codes.py" "${ASR_DIR}/spoken_codes.py"
 install -m 644 -o "${SERVICE_USER}" -g "${SERVICE_GROUP}" "${PROJECT_DIR}/spoken_numbers.py" "${ASR_DIR}/spoken_numbers.py"
 install -m 644 -o "${SERVICE_USER}" -g "${SERVICE_GROUP}" "${PROJECT_DIR}/parakeet_asr_worker.py" "${ASR_DIR}/parakeet_asr_worker.py"
 install -m 644 -o "${SERVICE_USER}" -g "${SERVICE_GROUP}" "${PROJECT_DIR}/requirements.txt" "${ASR_DIR}/requirements.txt"

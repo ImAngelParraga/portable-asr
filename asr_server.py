@@ -38,6 +38,7 @@ from pydantic import BaseModel
 import question_check
 from paragraphs import split_long_paragraphs
 from rendered_prompts import RenderedPrompts
+from spoken_codes import parse_spoken_code
 from spoken_numbers import format_dictated_numbers
 from spoken_commands import CommandDictationError, parse_spoken_command, SPOKEN_LETTERS as _SPOKEN_LETTERS
 
@@ -3715,15 +3716,19 @@ async def transcriptions(
         if engine == "whisper" and ASR_STOP_LLM_FOR_TRANSCRIPTION and not ASR_WHISPER_KEEP_WARM:
             _settle_after_whisper_unload()
         postprocess_started = time.monotonic()
-        full_text = await asyncio.get_event_loop().run_in_executor(
-            None,
-            _postprocess_transcript,
-            full_text,
-            None,
-            False,
-            ASR_AUDIO_POSTPROCESS_REQUIRED,
-        )
-        verbatim = parse_spoken_command(raw_transcript) is not None
+        spoken_code = parse_spoken_code(raw_transcript, language)
+        if spoken_code is not None:
+            full_text = spoken_code
+        else:
+            full_text = await asyncio.get_event_loop().run_in_executor(
+                None,
+                _postprocess_transcript,
+                full_text,
+                None,
+                False,
+                ASR_AUDIO_POSTPROCESS_REQUIRED,
+            )
+        verbatim = spoken_code is not None or parse_spoken_command(raw_transcript) is not None
         if not verbatim:
             full_text = format_dictated_numbers(full_text, language)
         postprocess_ms = _timing_ms(postprocess_started)

@@ -11,7 +11,7 @@ SPOKEN_LETTERS = {
     "l": "l", "eme": "m", "m": "m", "ene": "n", "n": "n", "eñe": "ñ",
     "o": "o", "pe": "p", "p": "p", "cu": "q", "q": "q", "erre": "r",
     "r": "r", "ese": "s", "s": "s", "te": "t", "t": "t", "u": "u",
-    "uve": "v", "v": "v", "doble u": "w", "w": "w", "equis": "x",
+    "uve": "v", "v": "v", "doble u": "w", "doble uve": "w", "w": "w", "equis": "x",
     "x": "x", "ye": "y", "i griega": "y", "y": "y", "zeta": "z", "z": "z",
     "a con tilde": "á", "e con tilde": "é", "i con tilde": "í",
     "o con tilde": "ó", "u con tilde": "ú",

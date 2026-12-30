@@ -129,6 +129,8 @@ V67: Opt-in `ASR_POSTPROCESS_QUESTION_CHECK` asks the cleanup model, after every
 
 V68: Opt-in `ASR_LLM_RENDERED_PROMPTS` applies to local cleanup-mode requests only. The first request with a prefix uses chat completions; later ones send the rendered template with the new last message to `/completion`. A response that reused less than it processed forgets the prefix. Template failures keep chat completions; results keep the chat shape.
 
+V69: Audio recordings made only of digits, number words, letters or mixed chunks return one joined string, letters uppercase, `verbatim=true`, no LLM, with cleanup enabled or not. Accept ASR commas, split tens (`30 y 4`) and invented hyphens between digits. Quantity lists, dates, decimals, measures, product names and short or ambiguous strings keep ordinary dictation. Leading `modo código` / `code mode` accepts any string of code parts; an unrecognized word falls back to ordinary dictation.
+
 §T
 id|status|task|detail|cites
 T1|.|Document semantic ownership|Document audio endpoint response as final transcript and service ownership of vocabulary, cleanup, filler policy, correction, post-processing, and translation.|G1,G2,V5,V8
@@ -180,6 +182,7 @@ T33|x|Support inline spaced hyphens|Prepare and protect bilingual spaced separat
 
 T34|x|Report GPU readiness to external heartbeat monitor|Add opt-in independent user timer, sanitized status reporter, secret-excluding setup and offline tests.|I.healthchecks,V9,V60,V62,C7
 T35|x|Default to Parakeet Ultra|Route requests without explicit engine through configurable default, keep `whisper-1` on Whisper, fail startup on disabled default, report default in health; verify offline and live Spanish request without model.|G3,C8,I.models,I.default,V38,V63
+T36|x|Join dictated codes and phone numbers|Detect whole-recording codes before cleanup, add `modo código` prefix, verify with recognized speech samples and past transcripts.|I.transcribe,V55,V69
 
 §B
 id|date|cause|fix

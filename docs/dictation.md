@@ -12,6 +12,27 @@ With cleanup enabled, text of 100 words or more is split into paragraphs of abou
 
 These controls are available with the built-in cleanup pipeline when post-processing is enabled. They are optional. Ordinary dictation needs no spoken commands.
 
+## Codes And Phone Numbers
+
+A recording that contains only a code or phone number is inserted as one string,
+without spaces, commas or a final period, and without LLM cleanup:
+
+| Say | Insert |
+|---|---|
+| `tres, cuatro, dos, dos, cinco` | `34225` |
+| `seiscientos doce, treinta y cuatro, cincuenta y seis, setenta y ocho` | `612345678` |
+| `a, zeta, cuatro, tres, tres, dos, zeta, be, ocho` | `AZ4332ZB8` |
+
+Letters come out in capitals. Dictate the code in its own recording: inside a
+sentence, ordinary number formatting applies. Lists such as `10, 20, 30`, dates,
+measures and names such as `GTX 1070` stay as they are.
+
+Start with `modo código` (English `code mode`) when the code is too short or
+ambiguous to be recognized: `modo código tres cuatro` gives `34`. If any word after
+the prefix is not part of a code, the recording is treated as ordinary dictation.
+Hyphens are dropped, since recognition also adds them on its own. As with commands,
+the audio response carries `"verbatim": true`.
+
 ## Inline spaced hyphens
 
 Say `espacio guion espacio` (English: `space dash space` or `space hyphen space`) between words to insert exactly ` - ` during normal dictation. You can repeat the control in a recording. Say `punto` / `period` just before it to explicitly end the preceding sentence.
