@@ -6,12 +6,16 @@ import ctypes
 import json
 import os
 from pathlib import Path
+import string
 import subprocess
 import sys
 import tempfile
 import time
 import unicodedata
 import wave
+
+
+ENGLISH_SPANISH_LETTERS = frozenset(string.ascii_letters + "áéíóúüñÁÉÍÓÚÜÑ")
 
 
 class CppParakeet:
@@ -57,12 +61,30 @@ def load_model():
     return md.photon(os.environ.get("ASR_PARAKEET_CHECKPOINT", "moondream/parakeet-ultra"), device="cuda")
 
 
+def load_restricted_model():
+    """Load the GGUF limited to English and Spanish letters, if configured."""
+    checkpoint = os.environ.get("ASR_PARAKEET_RESTRICTED_GGUF", "")
+    if not checkpoint or os.environ.get("ASR_PARAKEET_BACKEND") != "cpp":
+        return None
+    return CppParakeet(os.environ.get("ASR_PARAKEET_LIBRARY", ""), checkpoint)
+
+
 class LanguageRecoveryError(RuntimeError):
     pass
 
 
 def _contains_cyrillic(text: str) -> bool:
     return any("CYRILLIC" in unicodedata.name(char, "") for char in text)
+
+
+def contains_foreign_letters(text: str) -> bool:
+    return any(char.isalpha() and char not in ENGLISH_SPANISH_LETTERS for char in text)
+
+
+def _needs_recovery(text: str, language: str | None, restricted_model) -> bool:
+    if restricted_model is not None:
+        return contains_foreign_letters(text)
+    return (language or "").lower() == "es" and _contains_cyrillic(text)
 
 
 def _append_silence(source_path: str, target_path: str):
@@ -73,7 +95,8 @@ def _append_silence(source_path: str, target_path: str):
         target.writeframes(b"\0" * (source.getframerate() // 2 * source.getsampwidth() * source.getnchannels()))
 
 
-def transcribe_request(model, request: dict, *, diagnostics: dict | None = None) -> list[str]:
+def transcribe_request(model, request: dict, *, restricted_model=None,
+                       diagnostics: dict | None = None) -> list[str]:
     with tempfile.TemporaryDirectory(prefix="parakeet-audio-") as directory:
         audio_path = str(Path(directory) / "audio.wav")
         subprocess.run(
@@ -87,18 +110,21 @@ def transcribe_request(model, request: dict, *, diagnostics: dict | None = None)
         text = result["text"]
         if not isinstance(text, str):
             raise ValueError("Invalid transcription text")
-        if (request.get("language") or "").lower() == "es" and _contains_cyrillic(text):
+        language = request.get("language")
+        if _needs_recovery(text, language, restricted_model):
             started = time.monotonic()
             initial_text = text
             # Preserve speech samples; trailing silence changes short-clip boundary context.
             padded_path = str(Path(directory) / "padded.wav")
             try:
                 _append_silence(audio_path, padded_path)
-                text = model.transcribe(audio=padded_path, timestamps="none")["text"]
-                if not isinstance(text, str) or not text.strip() or _contains_cyrillic(text):
+                recovery_model = restricted_model or model
+                text = recovery_model.transcribe(audio=padded_path, timestamps="none")["text"]
+                if (not isinstance(text, str) or not text.strip()
+                        or _needs_recovery(text, language, restricted_model)):
                     raise LanguageRecoveryError()
             except Exception:
-                raise LanguageRecoveryError("Spanish transcription recovery failed") from None
+                raise LanguageRecoveryError("Language recovery failed") from None
             if diagnostics is not None:
                 diagnostics.update(initial_raw_text=initial_text, parakeet_language_fallback=1,
                                    language_fallback_ms=round((time.monotonic() - started) * 1000))
@@ -106,7 +132,7 @@ def transcribe_request(model, request: dict, *, diagnostics: dict | None = None)
 
 
 def main():
-    model = None
+    model = restricted_model = None
     print(json.dumps({"ready": True}), flush=True)
     try:
         for line in sys.stdin:
@@ -119,8 +145,10 @@ def main():
                 with redirect_stdout(sys.stderr):
                     if model is None:
                         model = load_model()
+                        restricted_model = load_restricted_model()
                     diagnostics = {}
-                    segments = transcribe_request(model, request, diagnostics=diagnostics)
+                    segments = transcribe_request(model, request, restricted_model=restricted_model,
+                                                  diagnostics=diagnostics)
                 response = {"request_id": request_id, "ok": True, "segments": segments,
                             "timings": {"parakeet_transcribe_ms": round((time.monotonic() - started) * 1000)}}
                 if "initial_raw_text" in diagnostics:
@@ -134,9 +162,10 @@ def main():
                             "error": f"Parakeet transcription failed ({type(exc).__name__})"}
             print(json.dumps(response), flush=True)
     finally:
-        if model is not None:
-            with redirect_stdout(sys.stderr):
-                model.close()
+        with redirect_stdout(sys.stderr):
+            for loaded in (model, restricted_model):
+                if loaded is not None:
+                    loaded.close()
 
 
 if __name__ == "__main__":

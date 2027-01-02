@@ -47,7 +47,7 @@ Prefer a GPU UUID for `ASR_PARAKEET_CUDA_VISIBLE_DEVICES` when multiple GPUs hav
 
 The example releases the worker and CUDA memory after every request, before normal transcript cleanup. With `ASR_PARAKEET_STOP_LLM_FOR_TRANSCRIPTION=1`, local cleanup is stopped before Parakeet inference and starts again when cleanup is needed. This allows both models to share limited VRAM, but adds model loading time to each dictation. Set `ASR_PARAKEET_KEEP_WARM=1` only when Parakeet and cleanup have enough independent GPU memory; leave the stop setting at `0` if they do not need to share memory.
 
-Parakeet detects language automatically. The service accepts existing client `language`, `prompt`, and `temperature` fields for compatibility, but Parakeet does not use them for forced language, vocabulary biasing, or sampling. Authentication, optional cleanup, request timing, and diagnostic history behave like the other engines. Worker logs and failures exclude transcript contents. For an explicit `language=es` request whose Parakeet result contains Cyrillic, the service retries once using the same loaded model with 0.5 seconds of silence appended to decoded PCM. Speech samples remain unchanged; no Whisper fallback or model switch occurs. This is a short-clip boundary recovery, not forced Spanish decoding: Ultra has no supported language prompt. Failed, empty, or still-Cyrillic recovery returns sanitized HTTP 503 without evicting a warm worker. Other language hints and automatic detection keep their existing behavior. Fallback timings identify the retry; enabled audio history retains `initial_raw_text`, recovered `raw_text`, `recognition_engine=parakeet`, and `fallback_reason`. The retry is not a guarantee of correct language or recognition for every clip.
+Parakeet detects language automatically. The service accepts existing client `language`, `prompt`, and `temperature` fields for compatibility, but Parakeet does not use them for forced language, vocabulary biasing, or sampling. Authentication, optional cleanup, request timing, and diagnostic history behave like the other engines. Worker logs and failures exclude transcript contents. For an explicit `language=es` request whose Parakeet result contains Cyrillic, the service retries once using the same loaded model with 0.5 seconds of silence appended to decoded PCM. Speech samples remain unchanged; no Whisper fallback or model switch occurs. This is a short-clip boundary recovery, not forced Spanish decoding: Ultra has no supported language prompt. Failed, empty, or still-Cyrillic recovery returns sanitized HTTP 422 without evicting a warm worker. Other language hints and automatic detection keep their existing behavior. Fallback timings identify the retry; enabled audio history retains `initial_raw_text`, recovered `raw_text`, `recognition_engine=parakeet`, and `fallback_reason`. The retry is not a guarantee of correct language or recognition for every clip.
 
 ### Ultra on a Pascal GPU
 
@@ -66,6 +66,17 @@ ASR_PARAKEET_STOP_LLM_FOR_TRANSCRIPTION=0
 ASR_WHISPER_KEEP_WARM=1
 ASR_SINGLE_RESIDENT_MODEL=1
 ```
+
+#### Only English and Spanish
+
+Parakeet has no language setting, and can write a short clip in another alphabet. To recover those clips, make a second copy of the model that can only write the letters English and Spanish use:
+
+```bash
+pip install gguf
+scripts/restrict-parakeet-languages.py ultra-f16.gguf ultra-f16-en-es.gguf
+```
+
+Set `ASR_PARAKEET_RESTRICTED_GGUF` to the copy. Both models stay loaded (about 1.4 GB more GPU memory). The original transcribes every request; if its text contains any other letter, whatever the language hint, the copy transcribes the clip again with 0.5 seconds of silence appended. This limits letters, not languages: French or Italian words that use the same letters can still appear.
 
 With single-resident mode, selecting Whisper, Qwen, or Parakeet unloads the other ASR workers before inference. Repeated requests keep the selected model loaded through cleanup. Keep all ASR engines on the same GPU and cleanup on its own GPU. Switching models incurs loading time; ordinary requests avoid that cost. The default model selection and model list order do not change.
 

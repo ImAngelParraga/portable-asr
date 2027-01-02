@@ -1432,7 +1432,7 @@ def _run_parakeet_transcription(audio_path: str, language: str | None, temperatu
             )
             if payload.get("ok") is not True:
                 if payload.get("error_code") == "language_recovery_failed":
-                    raise HTTPException(status_code=503, detail="Spanish transcription recovery failed")
+                    raise HTTPException(status_code=422, detail="Speech not recognized")
                 raise RuntimeError("Parakeet transcription failed")
             segments = payload.get("segments")
             if not isinstance(segments, list) or not all(isinstance(s, str) for s in segments):
@@ -3701,7 +3701,7 @@ async def transcriptions(
             await asyncio.to_thread(
                 _audio_history_update_safe, history_record,
                 initial_raw_text=initial_text, recognition_engine="parakeet",
-                fallback_reason="spanish_cyrillic",
+                fallback_reason="foreign_letters",
             )
         full_text = " ".join(text_parts).strip()
         raw_transcript = full_text

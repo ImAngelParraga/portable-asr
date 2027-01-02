@@ -98,7 +98,7 @@ V51: Configured cleanup prompt loads once at startup; missing, unreadable, inval
 
 V52: Successful enabled cleanup deterministically formats explicit Spanish clock references as H:MM before model and safety comparison, including y media/cuarto, numeric minutes, menos and en punto. Preserve stated hour cycle without inferring AM/PM; reject changed times or surrounding words. Existing H:MM and bare numeric hours, durations, ambiguous and invalid phrases remain literal; disabled/unavailable cleanup retains raw failure contracts.
 
-V53: Spanish-hinted Parakeet output containing Cyrillic retries once on the same loaded Parakeet model after appending 0.5 seconds of silence to decoded PCM; original speech samples remain identical. Empty, Cyrillic, or failed recovery returns sanitized 503 without evicting the warm worker. Other hints/scripts and ordinary Spanish keep existing routing. Never load another model for recovery; preserve initial/recovered history text and expose recovery timing without transcript logs.
+V53: Spanish-hinted Parakeet output containing Cyrillic retries once on the same loaded Parakeet model after appending 0.5 seconds of silence to decoded PCM; original speech samples remain identical. Empty, Cyrillic, or failed recovery returns sanitized 422 without evicting the warm worker. Other hints/scripts and ordinary Spanish keep existing routing. Never load another model for recovery; preserve initial/recovered history text and expose recovery timing without transcript logs.
 
 V54: Successful enabled cleanup joins a bounded set of known Spanish imperative + lo forms only as standalone sentence commands, optionally introduced by a short affirmative or por favor. Prepare before model and safety guards; normalize copied model output. Preserve relative clauses, lo de/lo mismo/lo posible, articles, quoted mentions and ambiguous subjects. Disabled/unavailable cleanup retains raw failure contracts.
 
@@ -130,6 +130,7 @@ V67: Opt-in `ASR_POSTPROCESS_QUESTION_CHECK` asks the cleanup model, after every
 V68: Opt-in `ASR_LLM_RENDERED_PROMPTS` applies to local cleanup-mode requests only. The first request with a prefix uses chat completions; later ones send the rendered template with the new last message to `/completion`. A response that reused less than it processed forgets the prefix. Template failures keep chat completions; results keep the chat shape.
 
 V69: Audio recordings made only of digits, number words, letters or mixed chunks return one joined string, letters uppercase, `verbatim=true`, no LLM, with cleanup enabled or not. Accept ASR commas, split tens (`30 y 4`) and invented hyphens between digits. Quantity lists, dates, decimals, measures, product names and short or ambiguous strings keep ordinary dictation. Leading `modo código` / `code mode` accepts any string of code parts; an unrecognized word falls back to ordinary dictation.
+V70: With `ASR_PARAKEET_RESTRICTED_GGUF` configured, Parakeet output containing any letter outside English and Spanish, under any hint, retries once on the resident restricted copy with V53 padding. Output using only those letters is never altered or retried.
 
 §T
 id|status|task|detail|cites
@@ -236,3 +237,4 @@ B41|2026-12-04|Updated NVIDIA userspace libraries mismatched loaded kernel drive
 B42|2026-12-04|Normal cleanup lacked spaced separator controls; LLM retained espacio, substituted an en dash, and left the following name lowercase.|V61
 B43|2026-12-04|Inline spacing parser rejected a comma immediately before the first spoken control, so cleanup retained espacio and substituted an en dash.|V61
 B44|2026-12-23|One rejected word discarded every correction in the transcript, including recovered question marks; accents on `médico` counted as a removed diminutive and `mil quinientos` never matched 1.500.|V64
+B45|2027-01-02|Silence retry kept Cyrillic for a one-word Spanish clip and its 503 was shown by the client as a busy GPU.|V53,V70

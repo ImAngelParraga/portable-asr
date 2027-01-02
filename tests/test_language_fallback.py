@@ -55,6 +55,36 @@ class LanguageFallbackTest(unittest.TestCase):
                     self.assertEqual(worker.transcribe_request(model, {"audio_path": "/clip", "language": language}), [text])
                 self.assertEqual(model.transcribe.call_count, 1)
 
+    def test_v70_restricted_model_recovers_any_foreign_letters_regardless_of_hint(self):
+        for language, text in (("es", "Ассистент."), (None, "Άλφα"), ("en", "Straße")):
+            with self.subTest(language=language, text=text):
+                model, restricted = Mock(), Mock()
+                model.transcribe.return_value = {"text": text}
+                restricted.transcribe.return_value = {"text": "Assistant."}
+                with patch.object(worker.subprocess, "run", side_effect=self.decode):
+                    self.assertEqual(worker.transcribe_request(model, {"audio_path": "/clip", "language": language},
+                                                              restricted_model=restricted), ["Assistant."])
+                model.transcribe.assert_called_once()
+                restricted.transcribe.assert_called_once()
+
+    def test_v70_english_and_spanish_text_never_uses_restricted_model(self):
+        model, restricted = Mock(), Mock()
+        text = "¿Mañana, pingüino? The café costs 3 € — ¡Ñandú!"
+        model.transcribe.return_value = {"text": text}
+        with patch.object(worker.subprocess, "run", side_effect=self.decode):
+            self.assertEqual(worker.transcribe_request(model, {"audio_path": "/clip", "language": "es"},
+                                                      restricted_model=restricted), [text])
+        restricted.transcribe.assert_not_called()
+
+    def test_v70_restricted_model_loads_only_when_configured_for_cpp(self):
+        for env, loads in (({}, False),
+                           ({"ASR_PARAKEET_RESTRICTED_GGUF": "/r.gguf"}, False),
+                           ({"ASR_PARAKEET_RESTRICTED_GGUF": "/r.gguf", "ASR_PARAKEET_BACKEND": "cpp"}, True)):
+            with (self.subTest(env=env), patch.dict(worker.os.environ, env, clear=True),
+                  patch.object(worker, "CppParakeet") as load):
+                self.assertEqual(worker.load_restricted_model() is not None, loads)
+                self.assertEqual(load.called, loads)
+
     def test_v53_empty_wrong_script_invalid_or_failed_retry_fails_closed_and_cleans_audio(self):
         for recovered in ("", "Донор.", None, RuntimeError("private text")):
             with self.subTest(recovered=recovered):
@@ -62,7 +92,7 @@ class LanguageFallbackTest(unittest.TestCase):
                 model.transcribe.side_effect = [{"text": "Tengo Донор."},
                                                recovered if isinstance(recovered, Exception) else {"text": recovered}]
                 with patch.object(worker.subprocess, "run", side_effect=self.decode):
-                    with self.assertRaisesRegex(worker.LanguageRecoveryError, "Spanish transcription recovery failed"):
+                    with self.assertRaisesRegex(worker.LanguageRecoveryError, "Language recovery failed"):
                         worker.transcribe_request(model, {"audio_path": "/clip", "language": "ES"})
                 self.assertEqual(model.transcribe.call_count, 2)
                 for call in model.transcribe.call_args_list:
@@ -97,7 +127,7 @@ class LanguageFallbackTest(unittest.TestCase):
             from fastapi import HTTPException
             with self.assertRaises(HTTPException) as error:
                 server._run_parakeet_transcription("/audio", "es", 0)
-            self.assertEqual(error.exception.status_code, 503)
+            self.assertEqual(error.exception.status_code, 422)
             stop.assert_not_called()
         self.assertEqual(json.loads(process.stdin.getvalue())["language"], "es")
 
@@ -139,7 +169,7 @@ class LanguageFallbackTest(unittest.TestCase):
         self.assertEqual(record["initial_raw_text"], "Донор.")
         self.assertEqual(record["raw_text"], "dolor")
         self.assertEqual(record["recognition_engine"], "parakeet")
-        self.assertEqual(record["fallback_reason"], "spanish_cyrillic")
+        self.assertEqual(record["fallback_reason"], "foreign_letters")
         self.assertNotIn("Донор", logs.getvalue())
         self.assertNotIn("dolor", logs.getvalue())
         whisper.assert_not_called()
